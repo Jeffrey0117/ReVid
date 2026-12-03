@@ -58,6 +58,22 @@ test('time, events and commands work over HTTP', async (t) => {
     assert.ok(second.at > Date.now() - 100, 'start is scheduled ahead');
 });
 
+test('a local path becomes a stream source, and the path itself is not passed on', async (t) => {
+    routes.setSrcResolver((p) => (p === 'C:\\show\\S01\\e1.mp4' ? { folder: 'S01', name: 'e1.mp4' } : null));
+    const server = await serve();
+    t.after(() => { routes.closeAll(); routes.setSrcResolver(null); server.close(); });
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const post = (body) => fetch(`${base}/api/party/cmd`, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json());
+
+    const a = await post({ action: 'play', position: 0, video: 'e1.mp4', path: 'C:\\show\\S01\\e1.mp4' });
+    assert.deepEqual(a.state.src, { folder: 'S01', name: 'e1.mp4' });
+    assert.equal(JSON.stringify(a.state).includes('C:'), false);
+
+    // a client cannot point the others at a file by naming src itself
+    const b = await post({ action: 'play', position: 0, video: 'x.mp4', src: { folder: '', name: 'secret.mp4' } });
+    assert.equal(b.state.src, null);
+});
+
 test('a bad command is refused', async (t) => {
     const server = await serve();
     t.after(() => { routes.closeAll(); server.close(); });

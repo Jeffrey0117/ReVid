@@ -27,11 +27,30 @@ function validate(cmd) {
     if (cmd.video != null && (typeof cmd.video !== 'string' || cmd.video.length > MAX_VIDEO_NAME)) {
         return 'video must be a short name';
     }
+    if (cmd.src != null && !isSrc(cmd.src)) return 'src must be { folder, name }';
     return null;
 }
 
+// Where the others can stream the video from: a file in the shared folder,
+// one level down at most (the LAN share serves nothing deeper).
+function isSrc(src) {
+    const plain = (s) => typeof s === 'string' && s.length <= MAX_VIDEO_NAME
+        && !s.includes('/') && !s.includes('\\') && s !== '..' && s !== '.';
+    return Boolean(src) && typeof src === 'object'
+        && plain(src.name) && src.name.length > 0
+        && (src.folder === '' || plain(src.folder));
+}
+
+// The stream source follows the video: a command that names one sets it, a
+// command about the same video keeps it, a different video without one
+// (YouTube in a web page) clears it.
+function nextSrc(state, cmd, video) {
+    if (cmd.src) return { folder: cmd.src.folder, name: cmd.src.name };
+    return video === state.video ? state.src : null;
+}
+
 function createParty({ now = Date.now } = {}) {
-    let state = { seq: 0, playing: false, position: 0, at: now(), video: '' };
+    let state = { seq: 0, playing: false, position: 0, at: now(), video: '', src: null };
 
     function apply(cmd) {
         const error = validate(cmd);
@@ -39,17 +58,19 @@ function createParty({ now = Date.now } = {}) {
 
         const t = now();
         const playing = cmd.action === 'play' || (cmd.action === 'seek' && state.playing);
+        const video = typeof cmd.video === 'string' && cmd.video ? cmd.video : state.video;
         state = {
             seq: state.seq + 1,
             playing,
             position: cmd.position,
             at: playing ? t + LEAD_MS : t,
-            video: typeof cmd.video === 'string' && cmd.video ? cmd.video : state.video
+            video,
+            src: nextSrc(state, cmd, video)
         };
         return { ok: true, state: { ...state } };
     }
 
-    return { apply, snapshot: () => ({ ...state }) };
+    return { apply, snapshot: () => ({ ...state, src: state.src ? { ...state.src } : null }) };
 }
 
 module.exports = { createParty, expectedPosition, LEAD_MS };

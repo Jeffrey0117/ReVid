@@ -54,6 +54,44 @@ export function setPlayerBridge(bridge) {
 const PLAYER_EVENTS = new Set(['play', 'pause', 'seeked']);
 const playerListeners = new Set(); // { type, fn }
 
+// A web page that is playing the video (the theater's embedded browser), for
+// plugins that need to reach a <video> living in another document. The page
+// is { exec(js) → Promise, onConsole(fn) → off }; null when none is open.
+const pageHost = { page: null, listeners: new Set() };
+
+export function setPlaybackPage(page) {
+    pageHost.page = page;
+    for (const fn of pageHost.listeners) {
+        try { fn(page); } catch (e) { console.error('[plugin] page listener failed', e); }
+    }
+}
+
+// Whether a plugin needs videos played in a web page rather than an embedded
+// player it cannot reach into (YouTube's own player). The app reads this to
+// choose how to open a YouTube course.
+const webPlayback = { wanted: new Set(), listeners: new Set() };
+
+function notifyWebPlayback() {
+    const on = webPlayback.wanted.size > 0;
+    for (const fn of webPlayback.listeners) {
+        try { fn(on); } catch (e) { console.error('[plugin] web playback listener failed', e); }
+    }
+}
+
+export function subscribeWebPlayback(fn) {
+    webPlayback.listeners.add(fn);
+    fn(webPlayback.wanted.size > 0);
+    return () => webPlayback.listeners.delete(fn);
+}
+
+// The app opens a URL in the viewer (streaming) through this. A plugin uses
+// it to play what another machine is sharing.
+let openUrlHandler = null;
+
+export function setOpenUrlHandler(fn) {
+    openUrlHandler = typeof fn === 'function' ? fn : null;
+}
+
 export function emitPlayerEvent(type) {
     for (const l of playerListeners) {
         if (l.type !== type) continue;
@@ -160,6 +198,37 @@ function makeApi(manifest, disposers) {
             // File name of what is playing, so two machines can tell whether
             // they are playing the same thing.
             getSourceName: () => playerBridge?.getSourceName?.() ?? '',
+            // Full path of the local file playing ('' when streaming), and
+            // the address the player is actually reading from.
+            getSourcePath: () => playerBridge?.getSourcePath?.() ?? '',
+            getSource: () => playerBridge?.getSource?.() ?? '',
+            openUrl(url) {
+                if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return false;
+                openUrlHandler?.(url);
+                return Boolean(openUrlHandler);
+            },
+            // Called with the playing web page now and whenever it changes
+            // (including each navigation inside it), or with null.
+            onPage(fn) {
+                pageHost.listeners.add(fn);
+                if (pageHost.page) {
+                    try { fn(pageHost.page); } catch (e) { api.log('onPage failed', e); }
+                }
+                const off = () => pageHost.listeners.delete(fn);
+                disposers.push(off);
+                return off;
+            },
+            preferWebPage(on) {
+                const had = webPlayback.wanted.has(manifest.id);
+                if (on) webPlayback.wanted.add(manifest.id);
+                else webPlayback.wanted.delete(manifest.id);
+                if (had !== Boolean(on)) notifyWebPlayback();
+                if (on && !had) {
+                    disposers.push(() => {
+                        if (webPlayback.wanted.delete(manifest.id)) notifyWebPlayback();
+                    });
+                }
+            },
             on(type, fn) {
                 if (!PLAYER_EVENTS.has(type) || typeof fn !== 'function') return () => {};
                 const entry = { type, fn };
@@ -197,7 +266,9 @@ function makeApi(manifest, disposers) {
         api.ui = {
             // mount(el) renders into a plugin-owned DOM node; unmount() tears
             // it down. ReVid only decides where and when the node is shown.
-            registerPanel({ title, icon, mount, unmount }) {
+            // contexts: where the panel is offered — 'viewer' (local files)
+            // and/or 'theater' (online courses). Viewer only by default.
+            registerPanel({ title, icon, mount, unmount, contexts }) {
                 const id = `${manifest.id}:panel`;
                 panelHost.panels.set(id, {
                     id,
@@ -205,7 +276,8 @@ function makeApi(manifest, disposers) {
                     title: title || manifest.name,
                     icon: icon || null,
                     mount,
-                    unmount
+                    unmount,
+                    contexts: Array.isArray(contexts) && contexts.length ? contexts : ['viewer']
                 });
                 notifyPanels();
                 const off = () => {

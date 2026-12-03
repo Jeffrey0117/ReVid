@@ -14,6 +14,7 @@ const SUPPRESS_MS = 600;      // our own play/pause/seek must not echo back as a
 const FREQ_MIN = 60;
 const FREQ_MAX = 300;
 const MANUAL_MAX = 300;
+const VOLUME_MAX = 2;          // 200%: a small speaker often needs more than it has
 
 // --- pure helpers (exported for tests) ---------------------------------------
 
@@ -58,12 +59,183 @@ function clamp(v, lo, hi, fallback) {
     return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : fallback;
 }
 
+// --- the page agent ------------------------------------------------------------
+// YouTube's own player keeps its sound out of reach, so while splitting, the
+// theater opens YouTube as a web page instead. This function is injected into
+// that page as source text (it must not use anything from outside itself; the
+// two helpers it needs are passed in the same way). It filters and steers the
+// page's <video>; the plugin, on the ReVid side, does all the networking and
+// hands it the shared state with update(). Local play/pause/seek go back as
+// console lines starting with REPORT_PREFIX.
+const REPORT_PREFIX = '__REVID_SPLIT__';
+
+function pageAgent(expectedPos, decide) {
+    if (window.__revidSplit) return;
+    var SUPPRESS_MS = 600;
+    var cfg = { role: 'full', freq: 120, volume: 1, manualMs: 0, offset: 0, remote: null, connected: false };
+    var lastSeq = null;
+    var suppressUntil = 0, skipTicks = 0, justSeeked = false, seekLead = 0.08, lastDiffMs = null;
+    var startTimer = null;
+    var audio = { el: null, role: 'full', nodes: [], vol: null };
+    var bound = null;
+    var now = function () { return performance.timeOrigin + performance.now(); };
+    var findVideo = function () {
+        return document.querySelector('video.html5-main-video') || document.querySelector('video');
+    };
+    // YouTube plays ads in the same element; leave those alone.
+    var inAd = function () { return Boolean(document.querySelector('.ad-showing')); };
+    var videoId = function () {
+        try {
+            var u = new URL(location.href);
+            return u.searchParams.get('v') || (u.hostname + u.pathname);
+        } catch (e) { return ''; }
+    };
+    var quietly = function (fn) { suppressUntil = performance.now() + SUPPRESS_MS; fn(); };
+    var latency = function () {
+        var ctx = window.__revidAudioCtx;
+        return ctx ? (ctx.outputLatency || 0) + (ctx.baseLatency || 0) : 0;
+    };
+
+    // Shares ReVid's volume-boost graph (source → gain → speakers) if it
+    // exists, since an element can only ever have one MediaElementSource.
+    function graph(v) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!window.__revidAudioCtx) window.__revidAudioCtx = new AC();
+        var ctx = window.__revidAudioCtx;
+        if (ctx.state === 'suspended') ctx.resume();
+        if (window.__revidSourceEl !== v) {
+            window.__revidSource = ctx.createMediaElementSource(v);
+            window.__revidGain = ctx.createGain();
+            window.__revidSource.connect(window.__revidGain);
+            window.__revidGain.connect(ctx.destination);
+            window.__revidSourceEl = v;
+        }
+        return ctx;
+    }
+
+    function wire(v) {
+        var needed = cfg.role !== 'full' || cfg.volume !== 1;
+        if (audio.el === v && audio.role === cfg.role && (audio.vol || !needed)) {
+            audio.nodes.forEach(function (n) { if (n.frequency) n.frequency.value = cfg.freq; });
+            if (audio.vol) audio.vol.gain.value = cfg.volume;
+            return;
+        }
+        if (!needed && !audio.el) return; // never split: leave the page untouched
+        try {
+            var ctx = graph(v);
+            var src = window.__revidSource;
+            src.disconnect();
+            audio.nodes.forEach(function (n) { try { n.disconnect(); } catch (e) { /* gone */ } });
+            var nodes = [];
+            if (cfg.role !== 'full') {
+                var type = cfg.role === 'bass' ? 'lowpass' : 'highpass';
+                nodes = [0, 1].map(function () {
+                    return new BiquadFilterNode(ctx, { type: type, frequency: cfg.freq, Q: 0.707 });
+                });
+            }
+            var vol = null;
+            if (needed) {
+                vol = ctx.createGain();
+                vol.gain.value = cfg.volume;
+                nodes.push(vol);
+            }
+            var at = src;
+            nodes.forEach(function (n) { at = at.connect(n); });
+            at.connect(window.__revidGain);
+            audio = { el: v, role: cfg.role, nodes: nodes, vol: vol };
+        } catch (e) {
+            console.warn('[revid-split] audio', e && e.message);
+        }
+    }
+
+    function report(action, v) {
+        if (!cfg.connected || inAd() || performance.now() < suppressUntil) return;
+        console.log('__REVID_SPLIT__' + JSON.stringify({ action: action, position: v.currentTime, video: videoId() }));
+    }
+
+    function bind(v) {
+        if (bound === v) return;
+        bound = v;
+        v.addEventListener('play', function () { report('play', v); });
+        v.addEventListener('pause', function () { report('pause', v); });
+        v.addEventListener('seeked', function () { report('seek', v); });
+    }
+
+    function follow(v, s) {
+        clearTimeout(startTimer);
+        v.playbackRate = 1;
+        lastDiffMs = null;
+        if (!s.playing) {
+            quietly(function () {
+                v.pause();
+                if (Math.abs(v.currentTime - s.position) > 0.05) v.currentTime = s.position;
+            });
+            return;
+        }
+        var serverNow = now() + cfg.offset;
+        if (serverNow < s.at) {
+            quietly(function () { v.pause(); v.currentTime = s.position; });
+            var wait = s.at - serverNow - latency() * 1000 + cfg.manualMs;
+            startTimer = setTimeout(function () { quietly(function () { v.play(); }); }, Math.max(0, wait));
+        } else {
+            quietly(function () { v.currentTime = expectedPos(s, serverNow) + seekLead; v.play(); });
+            justSeeked = true;
+        }
+        skipTicks = 2;
+    }
+
+    function tick() {
+        var v = findVideo();
+        var s = cfg.remote;
+        if (!v || !s || !cfg.connected || !s.playing || v.paused || inAd()) return;
+        var serverNow = now() + cfg.offset;
+        if (serverNow < s.at) return;
+        if (skipTicks > 0) { skipTicks--; return; }
+        var diff = (v.currentTime - latency()) - (expectedPos(s, serverNow) - cfg.manualMs / 1000);
+        lastDiffMs = Math.round(diff * 1000);
+        var fix = decide(diff);
+        if (fix.action === 'seek') {
+            quietly(function () { v.currentTime = v.currentTime - diff + seekLead; });
+            skipTicks = 1;
+            justSeeked = true;
+        } else {
+            if (justSeeked && Math.abs(diff) < 1) seekLead = Math.max(0, Math.min(0.5, seekLead - diff));
+            justSeeked = false;
+            v.playbackRate = fix.rate;
+        }
+    }
+
+    setInterval(tick, 500);
+
+    window.__revidSplit = {
+        update: function (next) {
+            cfg = Object.assign({}, cfg, next);
+            var v = findVideo();
+            if (!v) return;
+            bind(v);
+            wire(v);
+            if (!cfg.connected) { clearTimeout(startTimer); v.playbackRate = 1; lastSeq = null; return; }
+            if (cfg.remote && cfg.remote.seq !== lastSeq) {
+                lastSeq = cfg.remote.seq;
+                if (!inAd()) follow(v, cfg.remote);
+            }
+        },
+        status: function () {
+            return { video: videoId(), diffMs: lastDiffMs, ad: inAd(), hasVideo: Boolean(findVideo()) };
+        }
+    };
+}
+
+const AGENT_SRC = `(${pageAgent})(${expectedPosition}, ${decideCorrection});`;
+
 // --- state -------------------------------------------------------------------
 
 let api = null;
-let prefs = { role: 'full', freq: 120, manualMs: 0, url: '' };
-let audio = { slot: null, filters: [] };
-let link = { events: null, origin: '', token: '', offset: 0, remote: null, status: '未連線' };
+let prefs = { role: 'full', freq: 120, volume: 1, manualMs: 0, url: '', autoConnect: false };
+let audio = { slot: null, filters: [], vol: null };
+let link = { events: null, origin: '', token: '', offset: 0, remote: null, status: '未連線', isHost: false };
+// The stream this machine was told to open, so it is opened once, not every tick.
+let opening = null;
 let timers = { tick: null, resync: null, start: null };
 let suppressUntil = 0;
 let seekLead = 0.08;           // seeking stalls playback a little; learned as we go
@@ -71,6 +243,9 @@ let skipTicks = 0;
 let justSeeked = false;     // the next measurement tells us what that seek really cost
 let lastDiffMs = null;
 let ui = { rerender: null, statusEl: null };
+// The theater's web page, when YouTube (or a course site) is playing in one.
+// While it is open, it is what follows the shared state, not the viewer.
+let page = { handle: null, offConsole: null, status: null };
 
 const now = () => performance.timeOrigin + performance.now();
 const save = () => api?.storage?.set('prefs', prefs);
@@ -81,6 +256,7 @@ function unwire() {
     const route = audio.slot?.route;
     for (const f of audio.filters) { try { f.disconnect(); } catch (e) { /* gone */ } }
     audio.filters = [];
+    audio.vol = null;
     if (route) {
         try { route.input.disconnect(); } catch (e) { /* not connected */ }
         try { route.input.connect(route.output); } catch (e) { /* gone */ }
@@ -91,16 +267,21 @@ function wireAudio() {
     const route = audio.slot?.route;
     if (!route) return;
     unwire();
-    if (prefs.role === 'full') return;
+    if (prefs.role === 'full' && prefs.volume === 1) return;
     const ctx = audio.slot.context;
     const type = prefs.role === 'bass' ? 'lowpass' : 'highpass';
     // Two 12 dB/oct stages at Q 0.707: close to a 24 dB/oct Linkwitz-Riley,
     // so the two speakers add back up flat around the crossover.
     const make = () => new BiquadFilterNode(ctx, { type, frequency: prefs.freq, Q: 0.707 });
-    audio.filters = [make(), make()];
+    const vol = ctx.createGain();
+    vol.gain.value = prefs.volume;
+    audio.filters = prefs.role === 'full' ? [vol] : [make(), make(), vol];
+    audio.vol = vol;
     try {
         route.input.disconnect();
-        route.input.connect(audio.filters[0]).connect(audio.filters[1]).connect(route.output);
+        let at = route.input;
+        for (const node of audio.filters) at = at.connect(node);
+        at.connect(route.output);
     } catch (e) {
         api.log('could not wire the filters', e);
         unwire();
@@ -109,7 +290,16 @@ function wireAudio() {
 
 function setFreq(freq) {
     prefs = { ...prefs, freq };
-    for (const f of audio.filters) f.frequency.setTargetAtTime(freq, f.context.currentTime, 0.02);
+    for (const f of audio.filters) {
+        if (f.frequency) f.frequency.setTargetAtTime(freq, f.context.currentTime, 0.02);
+    }
+}
+
+// This speaker's own loudness: the sub and the small speaker rarely match.
+function setVolume(volume) {
+    prefs = { ...prefs, volume };
+    if (audio.vol) audio.vol.gain.setTargetAtTime(volume, audio.vol.context.currentTime, 0.02);
+    else wireAudio();
 }
 
 function outputLatency() {
@@ -135,14 +325,16 @@ async function syncClock(n = 10) {
     }
     const offset = pickOffset(samples);
     if (offset !== null) link = { ...link, offset };
+    pushToPage();
 }
 
-async function sendCommand(action) {
+async function sendCommand(action, position, video, localPath) {
     if (!link.origin) return;
     const body = JSON.stringify({
-        action,
-        position: Math.max(0, api.player.getCurrentTime()),
-        video: api.player.getSourceName()
+        action, position: Math.max(0, Number(position) || 0), video: video || '',
+        // Only the share's own machine can resolve this to something the
+        // others can stream; anywhere else the server ignores it.
+        path: localPath || ''
     });
     try {
         // text/plain: no CORS preflight needed.
@@ -160,10 +352,14 @@ function setStatus(text) {
 function describe() {
     const r = link.remote;
     if (!r) return link.status;
-    const mine = api.player.getSourceName();
+    const ps = page.handle ? page.status : null;
+    if (page.handle && ps && !ps.hasVideo) return '已連線 · 網頁裡還沒有影片';
+    if (ps?.ad) return '已連線 · 廣告中,等它播完';
+    const mine = page.handle ? ps?.video : api.player.getSourceName();
+    const diffMs = page.handle ? (ps?.diffMs ?? null) : lastDiffMs;
     if (r.video && mine && r.video !== mine) return `片子不同:對方在播「${r.video}」`;
     if (!r.playing) return '已連線 · 暫停中';
-    return lastDiffMs === null ? '已連線 · 播放中' : `已連線 · 誤差 ${lastDiffMs} ms`;
+    return diffMs === null ? '已連線 · 播放中' : `已連線 · 誤差 ${diffMs} ms`;
 }
 
 // --- following the shared state ----------------------------------------------
@@ -173,8 +369,92 @@ function quietly(fn) {
     fn();
 }
 
+// --- the theater's web page ---------------------------------------------------
+
+function pushToPage() {
+    if (!page.handle) return;
+    const cfg = {
+        role: prefs.role, freq: prefs.freq, volume: prefs.volume, manualMs: prefs.manualMs,
+        offset: link.offset, remote: link.remote, connected: Boolean(link.origin)
+    };
+    const js = AGENT_SRC + '\nwindow.__revidSplit && window.__revidSplit.update(' + JSON.stringify(cfg) + ');';
+    page.handle.exec(js).catch(() => { /* page navigating; the next dom-ready re-offers it */ });
+}
+
+function pollPage() {
+    if (!page.handle) return;
+    page.handle.exec('window.__revidSplit ? window.__revidSplit.status() : null')
+        .then((st) => {
+            // No agent (a navigation wiped it) or a different video (YouTube
+            // moved on in place): push again so the new <video> is bound.
+            const changed = !st || !st.hasVideo || st.video !== page.status?.video;
+            page = { ...page, status: st };
+            if (changed) pushToPage();
+            if (ui.statusEl) ui.statusEl.textContent = describe();
+        })
+        .catch(() => {});
+}
+
+function onPage(handle) {
+    page.offConsole?.();
+    page = { handle: handle || null, offConsole: null, status: null };
+    if (!handle) return;
+    page.offConsole = handle.onConsole((msg) => {
+        if (typeof msg !== 'string' || !msg.startsWith(REPORT_PREFIX)) return;
+        try {
+            const r = JSON.parse(msg.slice(REPORT_PREFIX.length));
+            if (['play', 'pause', 'seek'].includes(r.action)) sendCommand(r.action, r.position, r.video);
+        } catch (e) { /* not ours */ }
+    });
+    pushToPage();
+}
+
+// YouTube must open as a web page whenever this machine is splitting or
+// following; otherwise the theater stays the way it always was.
+function updateWebPreference() {
+    api?.player.preferWebPage(prefs.role !== 'full' || Boolean(link.origin));
+}
+
+function streamUrl(src) {
+    const q = new URLSearchParams({ k: link.token, folder: src.folder || '', name: src.name });
+    return `${link.origin}/api/video?${q}`;
+}
+
+function isPlayingStream(src) {
+    try {
+        const u = new URL(api.player.getSource());
+        return u.origin === link.origin && u.searchParams.get('name') === src.name
+            && (u.searchParams.get('folder') || '') === (src.folder || '');
+    } catch (e) {
+        return false;
+    }
+}
+
+// The host plays a file from its shared folder: everyone else streams that
+// same file from it, instead of needing their own copy. Returns true while
+// the stream is still being opened (follow it once it is).
+function followStream(state) {
+    const src = state.src;
+    if (!src || link.isHost || page.handle) return false;
+    if (isPlayingStream(src) && api.player.getDuration() > 0) {
+        opening = null;
+        return false;
+    }
+    const url = streamUrl(src);
+    if (opening !== url) {
+        opening = url;
+        // The viewer autoplays what it opens; that is not a command.
+        suppressUntil = performance.now() + 4000;
+        api.player.openUrl(url);
+        setStatus(`開啟主機的「${src.name}」…`);
+    }
+    return true;
+}
+
 function applyRemote(state) {
     link = { ...link, remote: state };
+    if (page.handle) { pushToPage(); setStatus(describe()); return; }
+    if (followStream(state)) return;
     clearTimeout(timers.start);
     api.player.setRate(1);
     lastDiffMs = null;
@@ -207,7 +487,10 @@ function applyRemote(state) {
 }
 
 function tick() {
+    if (page.handle) { pollPage(); return; }
     const r = link.remote;
+    // A stream that just finished opening: now line it up.
+    if (r && opening && !followStream(r)) { applyRemote(r); return; }
     if (!r || !r.playing || api.player.isPaused()) return;
     const serverNow = now() + link.offset;
     if (serverNow < r.at) return;
@@ -234,8 +517,8 @@ function tick() {
 }
 
 function onLocal(action) {
-    if (performance.now() < suppressUntil || !link.origin) return;
-    sendCommand(action);
+    if (page.handle || performance.now() < suppressUntil || !link.origin) return;
+    sendCommand(action, api.player.getCurrentTime(), api.player.getSourceName(), api.player.getSourcePath());
 }
 
 function disconnect() {
@@ -244,17 +527,22 @@ function disconnect() {
     clearInterval(timers.resync);
     clearTimeout(timers.start);
     timers = { tick: null, resync: null, start: null };
-    link = { events: null, origin: '', token: '', offset: 0, remote: null, status: '未連線' };
+    link = { events: null, origin: '', token: '', offset: 0, remote: null, status: '未連線', isHost: false };
+    opening = null;
     api?.player.setRate(1);
     lastDiffMs = null;
+    pushToPage();
+    updateWebPreference();
 }
 
 async function connect(url) {
     const parsed = parseShareUrl(url);
     if (!parsed) { setStatus('網址不對,要貼區網分享的完整網址'); return; }
     disconnect();
-    link = { ...link, ...parsed, status: '連線中…' };
-    prefs = { ...prefs, url };
+    const own = parseShareUrl(await api.lan.getShareUrl());
+    link = { ...link, ...parsed, status: '連線中…', isHost: Boolean(own && own.token === parsed.token) };
+    opening = null;
+    prefs = { ...prefs, url, autoConnect: true };
     save();
     setStatus('對時中…');
     await syncClock();
@@ -264,6 +552,8 @@ async function connect(url) {
     };
     events.onerror = () => setStatus('連線斷了,重試中…');
     link = { ...link, events };
+    updateWebPreference();
+    pushToPage();
     timers.tick = setInterval(tick, TICK_MS);
     timers.resync = setInterval(() => syncClock(6), RESYNC_MS);
     ui.rerender?.();
@@ -301,8 +591,10 @@ function buildUi(root) {
         roles.appendChild(button(name, prefs.role === id, () => {
             prefs = { ...prefs, role: id };
             save();
-            if (!audio.slot) audio.slot = api.audio.ensureSlot();
+            if (!audio.slot && !page.handle) audio.slot = api.audio.ensureSlot();
             wireAudio();
+            pushToPage();
+            updateWebPreference();
             ui.rerender?.();
         }));
     }
@@ -313,15 +605,29 @@ function buildUi(root) {
         root.appendChild(freqLabel);
         root.appendChild(slider(FREQ_MIN, FREQ_MAX, 5, prefs.freq, (v) => {
             setFreq(v);
+            pushToPage();
             freqLabel.textContent = `分頻點 ${v} Hz`;
             save();
         }));
     }
 
+    const volLabel = label(`這台音量 ${Math.round(prefs.volume * 100)}%`);
+    root.appendChild(volLabel);
+    const volSlider = slider(0, VOLUME_MAX * 100, 5, Math.round(prefs.volume * 100), (v) => {
+        if (!audio.slot && !page.handle) audio.slot = api.audio.ensureSlot();
+        setVolume(v / 100);
+        volLabel.textContent = `這台音量 ${v}%`;
+        pushToPage();
+        save();
+    });
+    volSlider.ondblclick = () => { volSlider.value = '100'; volSlider.dispatchEvent(new Event('input')); };
+    root.appendChild(volSlider);
+
     const manualLabel = label(`這台延後 ${prefs.manualMs} ms`);
     root.appendChild(manualLabel);
     const manual = slider(-MANUAL_MAX, MANUAL_MAX, 5, prefs.manualMs, (v) => {
         prefs = { ...prefs, manualMs: v };
+        pushToPage();
         manualLabel.textContent = `這台延後 ${v} ms`;
         save();
     });
@@ -339,7 +645,12 @@ function buildUi(root) {
 
     const row = make('div', { display: 'flex', gap: '4px', marginTop: '6px' });
     if (link.origin) {
-        row.appendChild(button('中斷', false, () => { disconnect(); ui.rerender?.(); }));
+        row.appendChild(button('中斷', false, () => {
+            disconnect();
+            prefs = { ...prefs, autoConnect: false };
+            save();
+            ui.rerender?.();
+        }));
     } else {
         row.appendChild(button('連線', true, () => connect(input.value)));
         row.appendChild(button('用這台當主機', false, async () => {
@@ -363,10 +674,18 @@ module.exports = {
             prefs = {
                 role: ['full', 'bass', 'vocal'].includes(saved.role) ? saved.role : 'full',
                 freq: clamp(saved.freq, FREQ_MIN, FREQ_MAX, 120),
+                volume: clamp(saved.volume, 0, VOLUME_MAX, 1),
                 manualMs: clamp(saved.manualMs, -MANUAL_MAX, MANUAL_MAX, 0),
-                url: typeof saved.url === 'string' ? saved.url : ''
+                url: typeof saved.url === 'string' ? saved.url : '',
+                autoConnect: saved.autoConnect === true
             };
         }
+
+        api.player.onPage(onPage);
+        updateWebPreference();
+        // Connected when ReVid last closed: pick it up again, so the second
+        // machine needs nothing but opening ReVid.
+        if (prefs.autoConnect && prefs.url) connect(prefs.url);
 
         api.audio.onSlot((slot) => {
             audio = { slot: slot || null, filters: [] };
@@ -384,6 +703,9 @@ module.exports = {
 
         api.ui.registerPanel({
             title: '分頻同步',
+            // In the main toolbar: the machine that follows may have nothing
+            // open yet, and the panel has to be reachable from any mode.
+            contexts: ['toolbar'],
             icon: 'SPL',
             mount(el) {
                 // Rebuild on the next turn, never inside the click that asked
@@ -400,11 +722,13 @@ module.exports = {
 
     deactivate() {
         disconnect();
+        page.offConsole?.();
+        page = { handle: null, offConsole: null, status: null };
         unwire();
         audio = { slot: null, filters: [] };
         ui = { rerender: null, statusEl: null };
         api = null;
     },
 
-    _internals: { expectedPosition, pickOffset, decideCorrection, parseShareUrl }
+    _internals: { expectedPosition, pickOffset, decideCorrection, parseShareUrl, AGENT_SRC, REPORT_PREFIX }
 };

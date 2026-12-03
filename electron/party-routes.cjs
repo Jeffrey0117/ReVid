@@ -14,6 +14,13 @@ const HEARTBEAT_MS = 15000;
 
 let party = createParty();
 const clients = new Set();
+// path on this machine → { folder, name } inside the shared folder, or null.
+// Set by the LAN share, which is the one that knows what it serves.
+let resolveSrc = null;
+
+function setSrcResolver(fn) {
+    resolveSrc = typeof fn === 'function' ? fn : null;
+}
 let heartbeat = null;
 
 const CORS = { 'Access-Control-Allow-Origin': '*' };
@@ -68,7 +75,13 @@ function readCommand(req, res) {
         if (tooBig) return;
         let cmd;
         try { cmd = JSON.parse(body); } catch (e) { send(res, 400, { ok: false, error: 'not JSON' }); return; }
-        const r = party.apply(cmd);
+        if (!cmd || typeof cmd !== 'object') { send(res, 400, { ok: false, error: 'not a command' }); return; }
+        // A path is only meaningful on this machine: if it is a file in the
+        // shared folder, the others can stream it from here. The path itself
+        // goes no further, and a client cannot name a src directly.
+        const { path: localPath, src: ignored, ...rest } = cmd;
+        const src = typeof localPath === 'string' && resolveSrc ? resolveSrc(localPath) : null;
+        const r = party.apply({ ...rest, src });
         if (!r.ok) { send(res, 400, r); return; }
         broadcast(r.state);
         send(res, 200, r);
@@ -99,4 +112,4 @@ function closeAll() {
     party = createParty();
 }
 
-module.exports = { handle, closeAll };
+module.exports = { handle, closeAll, setSrcResolver };

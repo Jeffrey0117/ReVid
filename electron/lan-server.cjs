@@ -154,6 +154,21 @@ function listLibrary(sub = '') {
         });
 }
 
+// A video on this machine → where the share serves it ({ folder, name }), so
+// split playback can tell the other machines to stream it from here. Only a
+// video in the root or one folder down; anything else is not reachable.
+function srcForPath(localPath) {
+    if (!servedRoot || typeof localPath !== 'string' || !localPath) return null;
+    if (!VIDEO_EXTS.includes(path.extname(localPath).toLowerCase())) return null;
+    const rel = path.relative(path.resolve(servedRoot), path.resolve(localPath));
+    if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return null;
+    const parts = rel.split(path.sep);
+    if (parts.length === 1) return { folder: '', name: parts[0] };
+    if (parts.length === 2) return { folder: parts[0], name: parts[1] };
+    return null;
+}
+partyRoutes.setSrcResolver(srcForPath);
+
 function sendJson(res, status, body) {
     const data = JSON.stringify(body);
     res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(data) });
@@ -355,4 +370,4 @@ function status() {
         : { running: false };
 }
 
-module.exports = { start, stop, status, resume, rotateToken, setStatePath };
+module.exports = { start, stop, status, resume, rotateToken, setStatePath, srcForPath };

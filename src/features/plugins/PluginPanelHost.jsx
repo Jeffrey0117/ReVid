@@ -26,12 +26,14 @@ function PanelBody({ panel }) {
 }
 
 // Buttons for every panel plugins have registered, plus the open one's body.
-export const PluginPanelHost = () => {
+export const PluginPanelHost = ({ context = 'viewer' }) => {
     const { theme } = useTheme();
     const [panels, setPanels] = useState([]);
     const [openId, setOpenId] = useState(null);
 
-    useEffect(() => subscribePanels(setPanels), []);
+    useEffect(() => subscribePanels(
+        (list) => setPanels(list.filter(p => (p.contexts || ['viewer']).includes(context)))
+    ), [context]);
 
     // A plugin that unregisters while open must not leave a dangling panel.
     useEffect(() => {

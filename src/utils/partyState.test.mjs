@@ -85,6 +85,24 @@ test('expected position: before the start it waits, after it runs', () => {
     assert.equal(expectedPosition({ ...s, playing: false }, 99999), 10);
 });
 
+test('the stream source follows the video', () => {
+    const party = createParty({ now: () => 1 });
+    const src = { folder: 'S01', name: 'e1.mp4' };
+    assert.deepEqual(party.apply({ action: 'play', position: 0, video: 'e1.mp4', src }).state.src, src);
+    // the other machine, streaming it, pauses: same video, source kept
+    assert.deepEqual(party.apply({ action: 'pause', position: 3, video: 'e1.mp4' }).state.src, src);
+    // someone moves to a YouTube video: nothing to stream any more
+    assert.equal(party.apply({ action: 'play', position: 0, video: 'dQw4w9WgXcQ' }).state.src, null);
+});
+
+test('a stream source must be a plain file in the share', () => {
+    const party = createParty({ now: () => 1 });
+    for (const src of [{ folder: '..', name: 'x.mp4' }, { folder: '', name: '../x.mp4' },
+        { folder: 'a/b', name: 'x.mp4' }, { folder: '', name: '' }, 'x.mp4']) {
+        assert.equal(party.apply({ action: 'play', position: 0, src }).ok, false, JSON.stringify(src));
+    }
+});
+
 test('snapshots are copies, not the live state', () => {
     const party = createParty({ now: () => 1 });
     const s = party.snapshot();

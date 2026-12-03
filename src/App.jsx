@@ -49,7 +49,8 @@ import { useFolderHistory } from './hooks/useFolderHistory';
 import {
     Search as SearchIcon, Tv, GraduationCap, ArrowLeft, ArrowRight, ArrowUp, Link
 } from './components/icons';
-import { reloadPlugins } from './features/plugins/pluginRuntime';
+import { reloadPlugins, subscribeWebPlayback, setOpenUrlHandler } from './features/plugins/pluginRuntime';
+import { PluginPanelHost } from './features/plugins/PluginPanelHost';
 import { validateRevidFile } from './utils/revidFile';
 import { detectPlatform } from './utils/platformDetect';
 
@@ -150,6 +151,17 @@ export default function App() {
     const [showInfoPanel, setShowInfoPanel] = useState(false);
     const [dragOverGrid, setDragOverGrid] = useState(false);
     const [musicMinimized, setMusicMinimized] = useState(false);
+    // A plugin (split playback) needs YouTube in a web page it can reach into,
+    // not YouTube's own player. While it does, music folders play that way too.
+    const [webPlayback, setWebPlayback] = useState(false);
+    useEffect(() => subscribeWebPlayback(setWebPlayback), []);
+    // Plugins can open a stream in the viewer (split playback following
+    // another machine), the same way the LAN browser does.
+    useEffect(() => {
+        setOpenUrlHandler((url) => { setRemoteUrl(url); setViewMode('viewer'); });
+        return () => setOpenUrlHandler(null);
+    }, []);
+    const showMusicPlayer = !!theater.selectedFolder?.musicMode && !webPlayback;
     // Track-list sidebar beside the full music-album view (remembered).
     const [showMusicPlaylist, setShowMusicPlaylist] = useState(() => localStorage.getItem('revid-music-playlist') !== 'hidden');
     const toggleMusicPlaylist = useCallback(() => {
@@ -1179,6 +1191,11 @@ export default function App() {
                         <Link size={18} />
                     </button>
 
+                    {/* Plugin panels that work in any mode (split playback) */}
+                    <div style={{ position: 'relative', zIndex: 50, display: 'flex', gap: 6 }}>
+                        <PluginPanelHost context="toolbar" />
+                    </div>
+
                     {/* Online video mode toggle */}
                     <button
                         className="btn btn-ghost"
@@ -1812,7 +1829,7 @@ export default function App() {
                         {viewMode === 'theater' ? (
                             <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column' }}>
                                 {/* Theater top bar: speed control + title */}
-                                {theater.activeCourse && !theater.selectedFolder?.musicMode && (
+                                {theater.activeCourse && !showMusicPlayer && (
                                     <div style={{
                                         flexShrink: 0, height: 40,
                                         display: 'flex', alignItems: 'center',
@@ -1842,8 +1859,8 @@ export default function App() {
                                     </div>
                                 )}
 
-                                {(theater.activeCourse && !theater.selectedFolder?.musicMode) ? (
-                                    theater.activeCourse.platform === 'youtube' ? (
+                                {(theater.activeCourse && !showMusicPlayer) ? (
+                                    theater.activeCourse.platform === 'youtube' && !webPlayback ? (
                                         <YouTubePlayer
                                             url={theater.activeCourse.url}
                                             playbackRate={theaterSpeed}
@@ -2292,7 +2309,7 @@ export default function App() {
                         {/* Floating music player — single persistent YT instance.
                             Full: covers the content as an album view. Minimized:
                             a small bottom-right bar so you can browse while it plays. */}
-                        {viewMode === 'theater' && theater.activeCourse && theater.selectedFolder?.musicMode && (
+                        {viewMode === 'theater' && theater.activeCourse && showMusicPlayer && (
                             <div style={{ position: 'absolute', inset: 0, zIndex: 30, background: '#0a0a0c', display: 'flex' }}>
                                 <div style={{ flex: 1, minWidth: 0, position: 'relative', display: 'flex' }}>
                                 {!musicMinimized && !showMusicPlaylist && (

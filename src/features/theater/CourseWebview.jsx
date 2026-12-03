@@ -2,6 +2,7 @@ import { useRef, useEffect, useState, useCallback } from 'react';
 import { getVideoDetectorScript } from '../../utils/webviewVideoDetector';
 import { useI18n } from '../../i18n.jsx';
 import { useTheme } from '../../theme.jsx';
+import { setPlaybackPage } from '../plugins/pluginRuntime';
 
 /**
  * CourseWebview — renders a <webview> for a course URL with video detection.
@@ -681,6 +682,28 @@ export const CourseWebview = ({
       }
     };
   }, [url, onVideoDetected]);
+
+  // Offer this page to plugins that work on the playing <video> (split
+  // playback). Re-offered on every dom-ready, since a navigation wipes
+  // whatever they put into the page.
+  useEffect(() => {
+    const webview = webviewRef.current;
+    if (!webview) return;
+    const page = {
+      exec: (js) => webview.executeJavaScript(js),
+      onConsole(fn) {
+        const h = (e) => fn(e.message);
+        webview.addEventListener('console-message', h);
+        return () => webview.removeEventListener('console-message', h);
+      }
+    };
+    const offer = () => setPlaybackPage(page);
+    webview.addEventListener('dom-ready', offer);
+    return () => {
+      webview.removeEventListener('dom-ready', offer);
+      setPlaybackPage(null);
+    };
+  }, [url]);
 
   // Listen for messages from injected script
   useEffect(() => {

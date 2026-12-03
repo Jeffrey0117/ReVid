@@ -40,6 +40,18 @@ import {
 import { setAudioSlot, setAudioSlotProvider, setPlayerBridge, emitPlayerEvent } from '../plugins/pluginRuntime';
 import { PluginPanelHost } from '../plugins/PluginPanelHost';
 
+// What is playing, as a name another machine can compare: the file name, or
+// for a stream the file it names (the LAN share's ?name=) or its last segment.
+function sourceNameOf(localPath, currentSrc) {
+    if (localPath) return localPath.split(/[\\/]/).pop();
+    try {
+        const u = new URL(currentSrc || '');
+        return u.searchParams.get('name') || decodeURIComponent(u.pathname.split('/').pop() || '');
+    } catch {
+        return '';
+    }
+}
+
 const SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 // Gain multipliers for volume boost (1 = native 100%, >1 amplifies past it).
 const BOOST_OPTIONS = [1, 1.5, 2, 3];
@@ -1519,7 +1531,9 @@ export const VideoViewer = ({
             isPaused: () => videoElRef.current?.paused ?? true,
             getRate: () => videoElRef.current?.playbackRate ?? 1,
             setRate: (r) => { if (videoElRef.current && Number.isFinite(r) && r > 0) videoElRef.current.playbackRate = r; },
-            getSourceName: () => (videoPathRef.current || '').split(/[\\/]/).pop(),
+            getSourceName: () => sourceNameOf(videoPathRef.current, videoElRef.current?.currentSrc),
+            getSourcePath: () => videoPathRef.current || '',
+            getSource: () => videoElRef.current?.currentSrc || '',
             getCues: () => cuesForPluginsRef.current.cues,
             getActiveCue: () => {
                 const { cues: c, activeCueIndex: i } = cuesForPluginsRef.current;
