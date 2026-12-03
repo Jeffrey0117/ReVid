@@ -11,7 +11,7 @@ const { app } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
-const KNOWN_PERMISSIONS = ['audio', 'player', 'ui', 'storage', 'subtitles'];
+const KNOWN_PERMISSIONS = ['audio', 'player', 'ui', 'storage', 'subtitles', 'lan'];
 const MAX_ENTRY_BYTES = 2 * 1024 * 1024;
 
 function pluginsDir() {

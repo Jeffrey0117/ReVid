@@ -14,6 +14,7 @@ const crypto = require('crypto');
 const library = require('./library-file.cjs');
 const srt = require('./srt.cjs');
 const { shareRootFor } = require('./season-folder.cjs');
+const partyRoutes = require('./party-routes.cjs');
 
 const VIDEO_MIME = {
     '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.webm': 'video/webm',
@@ -215,6 +216,8 @@ function handle(req, res) {
         return;
     }
 
+    if (partyRoutes.handle(req, res, url)) return;
+
     if (url.pathname === '/api/library') {
         const sub = safeSub(url.searchParams.get('folder') || '');
         if (sub === null) { res.writeHead(400); res.end(); return; }
@@ -327,6 +330,7 @@ function start({ folder, port = PREFERRED_PORT }) {
 // quitting=true keeps the "was running" memory so a restart resumes it; a
 // user switching it off means off.
 function stop({ quitting = false } = {}) {
+    partyRoutes.closeAll();
     if (server) { try { server.close(); } catch (e) { /* already down */ } }
     server = null;
     token = null;

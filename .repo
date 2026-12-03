@@ -1,7 +1,7 @@
 {
   "repo": 1,
   "name": "ReVid",
-  "what": "ReVid - desktop video player for learning a language from what you watch: auto transcription, movable subtitles, word lookup, chapters, LAN share",
+  "what": "ReVid - desktop video player for learning a language from what you watch: auto transcription, movable subtitles, word lookup, chapters, LAN share, two-computer split playback (one speaker bass, one vocals, in sync)",
   "kind": "app",
   "work": {
     "guide": "CLAUDE.md",

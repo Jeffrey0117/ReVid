@@ -1,0 +1,9 @@
+{
+  "id": "revid-split",
+  "name": "分頻同步播放",
+  "version": "1.0.0",
+  "description": "Two ReVid windows, two speakers: one plays the bass, the other the vocals, in step over the LAN share.",
+  "author": "Jeffrey0117",
+  "entry": "index.js",
+  "permissions": ["audio", "player", "ui", "storage", "lan"]
+}

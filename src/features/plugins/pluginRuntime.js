@@ -47,6 +47,20 @@ export function setPlayerBridge(bridge) {
     playerBridge = bridge;
 }
 
+// Play / pause / seek as the player sees them, whoever caused them. The
+// player emits; plugins subscribe through api.player.on(). Kept here rather
+// than on the bridge because the bridge is replaced each time the viewer
+// mounts, and a subscription should outlive that.
+const PLAYER_EVENTS = new Set(['play', 'pause', 'seeked']);
+const playerListeners = new Set(); // { type, fn }
+
+export function emitPlayerEvent(type) {
+    for (const l of playerListeners) {
+        if (l.type !== type) continue;
+        try { l.fn(); } catch (e) { console.error('[plugin] player listener failed', e); }
+    }
+}
+
 // --- UI panels ------------------------------------------------------------
 // Plugins render into a plain DOM element, so they need no React and no
 // knowledge of ReVid's component tree.
@@ -140,7 +154,20 @@ function makeApi(manifest, disposers) {
             seek: (t) => playerBridge?.seek(t),
             getCurrentTime: () => playerBridge?.getCurrentTime() ?? 0,
             getDuration: () => playerBridge?.getDuration() ?? 0,
-            isPaused: () => playerBridge?.isPaused() ?? true
+            isPaused: () => playerBridge?.isPaused() ?? true,
+            getRate: () => playerBridge?.getRate?.() ?? 1,
+            setRate: (r) => playerBridge?.setRate?.(r),
+            // File name of what is playing, so two machines can tell whether
+            // they are playing the same thing.
+            getSourceName: () => playerBridge?.getSourceName?.() ?? '',
+            on(type, fn) {
+                if (!PLAYER_EVENTS.has(type) || typeof fn !== 'function') return () => {};
+                const entry = { type, fn };
+                playerListeners.add(entry);
+                const off = () => playerListeners.delete(entry);
+                disposers.push(off);
+                return off;
+            }
         };
     }
 
@@ -148,6 +175,21 @@ function makeApi(manifest, disposers) {
         api.subtitles = {
             getCues: () => playerBridge?.getCues() ?? [],
             getActiveCue: () => playerBridge?.getActiveCue() ?? null
+        };
+    }
+
+    if (has('lan')) {
+        api.lan = {
+            // The share's address (with its token) when sharing is on, else
+            // null. Other machines connect to this.
+            async getShareUrl() {
+                try {
+                    const r = await getElectronAPI()?.lanStatus?.();
+                    return r?.running ? r.url : null;
+                } catch (e) {
+                    return null;
+                }
+            }
         };
     }
 

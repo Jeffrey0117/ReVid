@@ -37,7 +37,7 @@ import {
     BookMarked, Captions, ListVideo, Lock, PanelRight, SkipForward,
     ChevronLeft, ChevronRight
 } from '../../components/icons';
-import { setAudioSlot, setAudioSlotProvider, setPlayerBridge } from '../plugins/pluginRuntime';
+import { setAudioSlot, setAudioSlotProvider, setPlayerBridge, emitPlayerEvent } from '../plugins/pluginRuntime';
 import { PluginPanelHost } from '../plugins/PluginPanelHost';
 
 const SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
@@ -309,8 +309,19 @@ export const VideoViewer = ({
                 const slotOut = ctx.createGain();
                 slotIn.connect(slotOut);
                 sourceRef.current.connect(slotIn);
-                slotOut.connect(gainRef.current).connect(ctx.destination);
-                slotRef.current = { context: ctx, input: slotIn, output: slotOut };
+                // A second pair after the first, for routing plugins (which
+                // speaker gets which part of the sound). They sit after the
+                // effect a plugin like the equalizer puts in the first pair,
+                // so both can be on at once.
+                const routeIn = ctx.createGain();
+                const routeOut = ctx.createGain();
+                routeIn.connect(routeOut);
+                slotOut.connect(routeIn);
+                routeOut.connect(gainRef.current).connect(ctx.destination);
+                slotRef.current = {
+                    context: ctx, input: slotIn, output: slotOut,
+                    route: { input: routeIn, output: routeOut }
+                };
                 setAudioSlot(slotRef.current);
             } catch {
                 return gainRef.current; // already wired (or unsupported)
@@ -443,6 +454,12 @@ export const VideoViewer = ({
         video.crossOrigin = 'anonymous'; // lets the glow canvas sample frames
         wrapper.appendChild(video);
         videoElRef.current = video;
+        const onPluginPlay = () => emitPlayerEvent('play');
+        const onPluginPause = () => emitPlayerEvent('pause');
+        const onPluginSeeked = () => emitPlayerEvent('seeked');
+        video.addEventListener('play', onPluginPlay);
+        video.addEventListener('pause', onPluginPause);
+        video.addEventListener('seeked', onPluginSeeked);
 
         const player = new Plyr(video, {
             controls: [
@@ -534,6 +551,9 @@ export const VideoViewer = ({
             clearTimeout(flashTimerRef.current);
             clearTimeout(resumeTimerRef.current);
             video.removeEventListener('timeupdate', onTimeUpdate);
+            video.removeEventListener('play', onPluginPlay);
+            video.removeEventListener('pause', onPluginPause);
+            video.removeEventListener('seeked', onPluginSeeked);
             setControlsSlot(null);
             // Before the element goes: an attached hls.js keeps a reference
             // to it and keeps fetching segments.
@@ -1497,6 +1517,9 @@ export const VideoViewer = ({
             getCurrentTime: () => videoElRef.current?.currentTime ?? 0,
             getDuration: () => videoElRef.current?.duration ?? 0,
             isPaused: () => videoElRef.current?.paused ?? true,
+            getRate: () => videoElRef.current?.playbackRate ?? 1,
+            setRate: (r) => { if (videoElRef.current && Number.isFinite(r) && r > 0) videoElRef.current.playbackRate = r; },
+            getSourceName: () => (videoPathRef.current || '').split(/[\\/]/).pop(),
             getCues: () => cuesForPluginsRef.current.cues,
             getActiveCue: () => {
                 const { cues: c, activeCueIndex: i } = cuesForPluginsRef.current;
