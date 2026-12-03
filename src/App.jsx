@@ -22,6 +22,7 @@ import { useWebTheater } from './hooks/useWebTheater';
 import { toLocalVideoUrl } from './utils/localVideoUrl';
 import { toPlayableSrc, downloadNameFor } from './utils/remoteSource';
 import { PlayUrlDialog } from './components/PlayUrlDialog';
+import { UpdateReadyNotice } from './components/UpdateReadyNotice';
 import { TheaterSearchBox } from './components/TheaterSearchBox';
 import { usePlaybackSpeed } from './hooks/usePlaybackSpeed';
 import { TheaterSidebar } from './features/theater/TheaterSidebar';
@@ -2465,6 +2466,8 @@ export default function App() {
                     onClose={() => setShowSearch(false)}
                 />
             )}
+
+            <UpdateReadyNotice />
 
             {/* Background export progress toast (bottom-right) */}
             {exportJob && (

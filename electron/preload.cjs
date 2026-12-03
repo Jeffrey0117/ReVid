@@ -142,6 +142,15 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
     selectOutputDirectory: () => ipcRenderer.invoke('select-output-directory'),
 
+    // A downloaded update waiting for a restart: ask, listen, and apply.
+    getUpdateStatus: () => ipcRenderer.invoke('update-status'),
+    installUpdate: () => ipcRenderer.invoke('install-update'),
+    onUpdateReady: (cb) => {
+        const handler = (_event, info) => cb(info);
+        ipcRenderer.on('update-ready', handler);
+        return () => ipcRenderer.removeListener('update-ready', handler);
+    },
+
     extractScreenshots: async (params, onProgress) => {
         const handler = (_event, pct) => onProgress(pct);
         ipcRenderer.on('screenshot-progress', handler);

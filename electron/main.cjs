@@ -50,9 +50,24 @@ const { registerTheaterStore, drainTheaterSaves } = require('./theater-store.cjs
 const { registerSyncClient, drainSyncRequests } = require('./sync-client.cjs');
 const { registerLocalVideoProtocol } = require('./local-video-protocol.cjs');
 
-// Auto-update (packaged builds only): check GitHub Releases on launch, download in the
-// background, install on next quit. Install once per machine, then updates land for free.
+// Auto-update (packaged builds only): check GitHub Releases on launch and every
+// half hour while open, download in the background, then tell the window so it
+// can offer "restart to update" (and install on the next quit regardless).
+const UPDATE_CHECK_MS = 30 * 60 * 1000;
+let updater = null;
+let readyUpdate = null; // version downloaded and waiting for a restart
+
 function setupAutoUpdater() {
+    // Registered in every build so the renderer can always ask; in a dev
+    // build there is simply never an update ready.
+    ipcMain.handle('update-status', () => ({ version: readyUpdate }));
+    ipcMain.handle('install-update', () => {
+        if (!updater || !readyUpdate) return { success: false, error: 'No update ready' };
+        // Silent install, then start the new version.
+        setImmediate(() => updater.quitAndInstall(true, true));
+        return { success: true };
+    });
+
     if (!app.isPackaged) return;
     // Squirrel.Mac refuses to apply an update whose signature it cannot verify,
     // and the macOS build is unsigned (no Apple Developer certificate). Checking
@@ -70,11 +85,22 @@ function setupAutoUpdater() {
     autoUpdater.autoInstallOnAppQuit = true;
     autoUpdater.on('error', (err) => console.error('[updater] error:', err?.message || err));
     autoUpdater.on('update-available', (info) => console.log('[updater] update available:', info?.version));
-    autoUpdater.on('update-downloaded', (info) => console.log('[updater] downloaded; install on quit:', info?.version));
-    // Defer the network check so it doesn't compete with first paint / playback.
-    setTimeout(() => {
+    autoUpdater.on('update-downloaded', (info) => {
+        readyUpdate = info?.version || '?';
+        console.log('[updater] downloaded:', readyUpdate);
+        if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send('update-ready', { version: readyUpdate });
+        }
+    });
+    updater = autoUpdater;
+    const check = () => {
+        if (readyUpdate) return; // one is already waiting for a restart
         autoUpdater.checkForUpdates().catch((e) => console.error('[updater] check failed:', e?.message || e));
-    }, 6000);
+    };
+    // Defer the first check so it doesn't compete with first paint / playback.
+    // ReVid often stays open for days, so keep looking after that too.
+    setTimeout(check, 6000);
+    setInterval(check, UPDATE_CHECK_MS);
 }
 
 // Register local-video:// protocol for range-request support
