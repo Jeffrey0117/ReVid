@@ -53,12 +53,15 @@ import { reloadPlugins, subscribeWebPlayback, setOpenUrlHandler } from './featur
 import { PluginPanelHost } from './features/plugins/PluginPanelHost';
 import { validateRevidFile } from './utils/revidFile';
 import { detectPlatform } from './utils/platformDetect';
+import { extractYouTubeVideoId } from './utils/youtubeUrl';
 
 const VideoEditor = lazy(() => import('./features/editor/VideoEditor'));
 
 const getElectronAPI = () => window.electronAPI || null;
 
 const SIDEBAR_POSITIONS = ['left', 'bottom'];
+// Where YouTube videos opened by split playback (following another machine) land.
+const SHARED_FOLDER_NAME = '一起播';
 
 export default function App() {
     const { t, lang, setLang } = useI18n();
@@ -155,10 +158,32 @@ export default function App() {
     // not YouTube's own player. While it does, music folders play that way too.
     const [webPlayback, setWebPlayback] = useState(false);
     useEffect(() => subscribeWebPlayback(setWebPlayback), []);
-    // Plugins can open a stream in the viewer (split playback following
-    // another machine), the same way the LAN browser does.
+    // Plugins can open what another machine is playing (split playback): a
+    // stream goes to the viewer, the same way the LAN browser does; a YouTube
+    // video opens in the theater — the course already there if there is one,
+    // otherwise added to a "一起播" folder so it stays findable afterwards.
+    const theaterRef = useRef(theater);
+    theaterRef.current = theater;
     useEffect(() => {
-        setOpenUrlHandler((url) => { setRemoteUrl(url); setViewMode('viewer'); });
+        setOpenUrlHandler((url) => {
+            const videoId = extractYouTubeVideoId(url);
+            if (!videoId) { setRemoteUrl(url); setViewMode('viewer'); return; }
+            const th = theaterRef.current;
+            for (const folder of th.folders) {
+                const course = folder.courses.find(c => !c.deletedAt && extractYouTubeVideoId(c.url) === videoId);
+                if (course) {
+                    th.selectFolder(folder.id);
+                    th.openCourse(course.id);
+                    setViewMode('theater');
+                    return;
+                }
+            }
+            const folder = th.folders.find(f => f.name === SHARED_FOLDER_NAME) || th.createFolder(SHARED_FOLDER_NAME, 'youtube');
+            const course = th.addCourse(folder.id, { url: `https://www.youtube.com/watch?v=${videoId}`, platform: 'youtube' });
+            th.selectFolder(folder.id);
+            th.openCourse(course.id);
+            setViewMode('theater');
+        });
         return () => setOpenUrlHandler(null);
     }, []);
     const showMusicPlayer = !!theater.selectedFolder?.musicMode && !webPlayback;

@@ -74,6 +74,7 @@ function pageAgent(expectedPos, decide) {
     var SUPPRESS_MS = 600;
     var cfg = { role: 'full', freq: 120, volume: 1, manualMs: 0, offset: 0, remote: null, connected: false };
     var lastSeq = null;
+    var announced = false;   // this page told the others "I'm on a new video"
     var suppressUntil = 0, skipTicks = 0, justSeeked = false, seekLead = 0.08, lastDiffMs = null;
     var startTimer = null;
     var audio = { el: null, role: 'full', nodes: [], vol: null };
@@ -150,8 +151,15 @@ function pageAgent(expectedPos, decide) {
 
     function report(action, v) {
         if (!cfg.connected || inAd() || performance.now() < suppressUntil) return;
+        // Freshly opened on the shared video: its autoplay is not a command.
+        // (On a different video it is: someone picked something new.)
+        if (lastSeq === null && cfg.remote && cfg.remote.video === videoId()) return;
         console.log('__REVID_SPLIT__' + JSON.stringify({ action: action, position: v.currentTime, video: videoId() }));
     }
+
+    // Positions in the shared state only mean something for the same video.
+    // An empty name is the fresh state nobody has played anything in yet.
+    function sameVideo(s) { return !s.video || s.video === videoId(); }
 
     function bind(v) {
         if (bound === v) return;
@@ -187,7 +195,7 @@ function pageAgent(expectedPos, decide) {
     function tick() {
         var v = findVideo();
         var s = cfg.remote;
-        if (!v || !s || !cfg.connected || !s.playing || v.paused || inAd()) return;
+        if (!v || !s || !cfg.connected || !s.playing || v.paused || inAd() || !sameVideo(s)) return;
         var serverNow = now() + cfg.offset;
         if (serverNow < s.at) return;
         if (skipTicks > 0) { skipTicks--; return; }
@@ -215,13 +223,32 @@ function pageAgent(expectedPos, decide) {
             bind(v);
             wire(v);
             if (!cfg.connected) { clearTimeout(startTimer); v.playbackRate = 1; lastSeq = null; return; }
-            if (cfg.remote && cfg.remote.seq !== lastSeq) {
-                lastSeq = cfg.remote.seq;
-                if (!inAd()) follow(v, cfg.remote);
+            var s = cfg.remote;
+            if (!s) return;
+            if (!sameVideo(s)) {
+                // A page that has never followed anything and is on another
+                // video got there by someone's choice (they picked it here):
+                // announce it, and the others come here. A page that was
+                // following just waits; ReVid moves it to the new video.
+                if (lastSeq === null && !announced && !inAd()) {
+                    announced = true;
+                    console.log('__REVID_SPLIT__' + JSON.stringify({
+                        action: v.paused ? 'pause' : 'play', position: v.currentTime, video: videoId()
+                    }));
+                }
+                return;
+            }
+            if (s.seq !== lastSeq) {
+                lastSeq = s.seq;
+                if (!inAd()) follow(v, s);
             }
         },
         status: function () {
-            return { video: videoId(), diffMs: lastDiffMs, ad: inAd(), hasVideo: Boolean(findVideo()) };
+            var v = findVideo();
+            return {
+                video: videoId(), diffMs: lastDiffMs, ad: inAd(), hasVideo: Boolean(v),
+                bound: Boolean(v) && bound === v
+            };
         }
     };
 }
@@ -236,6 +263,9 @@ let audio = { slot: null, filters: [], vol: null };
 let link = { events: null, origin: '', token: '', offset: 0, remote: null, status: '未連線', isHost: false };
 // The stream this machine was told to open, so it is opened once, not every tick.
 let opening = null;
+// The last shared YouTube video this machine went to. It follows a video
+// once, when it becomes the shared one; after that a local move wins.
+let followedVideo = null;
 let timers = { tick: null, resync: null, start: null };
 let suppressUntil = 0;
 let seekLead = 0.08;           // seeking stalls playback a little; learned as we go
@@ -385,9 +415,10 @@ function pollPage() {
     if (!page.handle) return;
     page.handle.exec('window.__revidSplit ? window.__revidSplit.status() : null')
         .then((st) => {
-            // No agent (a navigation wiped it) or a different video (YouTube
-            // moved on in place): push again so the new <video> is bound.
-            const changed = !st || !st.hasVideo || st.video !== page.status?.video;
+            // No agent (a navigation wiped it), a <video> it has not taken
+            // hold of yet (YouTube adds the player after the page loads), or a
+            // different video (YouTube moved on in place): push again.
+            const changed = !st || !st.bound || st.video !== page.status?.video;
             page = { ...page, status: st };
             if (changed) pushToPage();
             if (ui.statusEl) ui.statusEl.textContent = describe();
@@ -397,6 +428,7 @@ function pollPage() {
 
 function onPage(handle) {
     page.offConsole?.();
+    // A different page (or a reload): what it shows is unknown until polled.
     page = { handle: handle || null, offConsole: null, status: null };
     if (!handle) return;
     page.offConsole = handle.onConsole((msg) => {
@@ -451,8 +483,34 @@ function followStream(state) {
     return true;
 }
 
+// Someone is playing a YouTube video: the shared state names it by its id.
+const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
+
+// Open the same YouTube video here if this machine is on anything else.
+// Returns true while that is still happening (follow it once it is open).
+function followWebVideo(state) {
+    if (state.src || !YOUTUBE_ID.test(state.video || '')) return false;
+    if (page.handle && page.status?.video === state.video) {
+        opening = null;
+        followedVideo = state.video;
+        return false;
+    }
+    // Already went to this one, and this page has moved on since: that move
+    // is being announced to the others, so do not drag it back.
+    if (followedVideo === state.video) return false;
+    if (page.handle && !page.status) return true; // page still loading: wait to see what it is
+    const url = `https://www.youtube.com/watch?v=${state.video}`;
+    if (opening !== url) {
+        opening = url;
+        api.player.openUrl(url);
+        setStatus('打開同一支 YouTube…');
+    }
+    return true;
+}
+
 function applyRemote(state) {
     link = { ...link, remote: state };
+    if (followWebVideo(state)) return;
     if (page.handle) { pushToPage(); setStatus(describe()); return; }
     if (followStream(state)) return;
     clearTimeout(timers.start);
@@ -487,8 +545,9 @@ function applyRemote(state) {
 }
 
 function tick() {
-    if (page.handle) { pollPage(); return; }
     const r = link.remote;
+    if (r && followWebVideo(r)) { pollPage(); return; }
+    if (page.handle) { pollPage(); return; }
     // A stream that just finished opening: now line it up.
     if (r && opening && !followStream(r)) { applyRemote(r); return; }
     if (!r || !r.playing || api.player.isPaused()) return;
@@ -529,6 +588,7 @@ function disconnect() {
     timers = { tick: null, resync: null, start: null };
     link = { events: null, origin: '', token: '', offset: 0, remote: null, status: '未連線', isHost: false };
     opening = null;
+    followedVideo = null;
     api?.player.setRate(1);
     lastDiffMs = null;
     pushToPage();

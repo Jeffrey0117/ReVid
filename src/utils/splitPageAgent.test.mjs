@@ -131,6 +131,47 @@ test('what the page itself does is reported, but not what the agent did', () => 
     assert.deepEqual(msg, { action: 'seek', position: 30, video: 'abc123' });
 });
 
+// Picking another video inside YouTube is how one machine moves everyone on.
+test('moving to another video in the page is reported with its id', () => {
+    const p = makePage();
+    p.agent.update({ connected: true, remote: { seq: 1, playing: false, position: 5, at: 0, video: 'abc123' } });
+    p.advance(1000);
+    p.sandbox.location.href = 'https://www.youtube.com/watch?v=zzzzzzzzzzz';
+    p.video.play();
+    const msg = JSON.parse(p.logs.at(-1).slice(REPORT_PREFIX.length));
+    assert.equal(msg.action, 'play');
+    assert.equal(msg.video, 'zzzzzzzzzzz');
+});
+
+// The bug from the real run: YouTube adds its player after the page loads,
+// so the first push finds no <video>. Status has to say so, or the plugin
+// never pushes again and the page never follows anything.
+test('status says whether the page\'s <video> has been taken hold of', () => {
+    const p = makePage();
+    assert.equal(p.agent.status().bound, false);
+    p.agent.update({ connected: true });
+    assert.equal(p.agent.status().bound, true);
+});
+
+test('a fresh page on a video nobody shared announces it, without touching it', () => {
+    const p = makePage();
+    p.video.currentTime = 7;
+    p.agent.update({ connected: true, remote: { seq: 4, playing: true, position: 99, at: 0, video: 'otherVideo1' } });
+    assert.equal(p.video.currentTime, 7, 'positions of another video are not applied here');
+    const msg = JSON.parse(p.logs.at(-1).slice(REPORT_PREFIX.length));
+    assert.deepEqual(msg, { action: 'pause', position: 7, video: 'abc123' });
+    p.agent.update({ remote: { seq: 5, playing: true, position: 99, at: 0, video: 'otherVideo1' } });
+    assert.equal(p.logs.length, 1, 'announced once');
+});
+
+test('a page that was following does not announce when the others move on', () => {
+    const p = makePage();
+    p.agent.update({ connected: true, remote: { seq: 1, playing: false, position: 5, at: 0, video: 'abc123' } });
+    p.agent.update({ remote: { seq: 2, playing: true, position: 0, at: 0, video: 'otherVideo1' } });
+    assert.equal(p.logs.length, 0);
+    assert.equal(p.video.currentTime, 5);
+});
+
 test('nothing is reported while not connected', () => {
     const p = makePage();
     p.agent.update({ role: 'bass' });
