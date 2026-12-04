@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTheme } from '../../theme.jsx';
 import { subscribePanels } from './pluginRuntime';
 
@@ -30,6 +31,10 @@ export const PluginPanelHost = ({ context = 'viewer' }) => {
     const { theme } = useTheme();
     const [panels, setPanels] = useState([]);
     const [openId, setOpenId] = useState(null);
+    // Where the open panel's button is: a toolbar panel is drawn on the page
+    // itself, under that button, so the theater's web page (drawn above the
+    // toolbar's own layer) cannot cover it.
+    const [anchor, setAnchor] = useState(null);
 
     useEffect(() => subscribePanels(
         (list) => setPanels(list.filter(p => (p.contexts || ['viewer']).includes(context)))
@@ -54,6 +59,8 @@ export const PluginPanelHost = ({ context = 'viewer' }) => {
 
     if (panels.length === 0) return null;
     const open = panels.find(p => p.id === openId);
+    const floating = context === 'toolbar' && anchor;
+    const portal = (node) => (floating ? createPortal(node, document.body) : node);
 
     return (
         <>
@@ -61,7 +68,12 @@ export const PluginPanelHost = ({ context = 'viewer' }) => {
                 <button
                     key={p.id}
                     title={p.title}
-                    onClick={(e) => { e.stopPropagation(); setOpenId(openId === p.id ? null : p.id); }}
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        const r = e.currentTarget.getBoundingClientRect();
+                        setAnchor({ top: r.bottom + 8, right: Math.max(8, window.innerWidth - r.right) });
+                        setOpenId(openId === p.id ? null : p.id);
+                    }}
                     style={{
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
                         height: 28, padding: '0 8px', borderRadius: 6, cursor: 'pointer',
@@ -74,11 +86,13 @@ export const PluginPanelHost = ({ context = 'viewer' }) => {
                 </button>
             ))}
 
-            {open && (
+            {open && portal(
                 <div
                     onClick={(e) => e.stopPropagation()}
                     style={{
-                        position: 'absolute', top: 48, right: 12, zIndex: 7,
+                        ...(floating
+                            ? { position: 'fixed', top: anchor.top, right: anchor.right, zIndex: 1000, maxHeight: `calc(100vh - ${anchor.top + 12}px)`, overflowY: 'auto' }
+                            : { position: 'absolute', top: 48, right: 12, zIndex: 7 }),
                         minWidth: 240, maxWidth: 340, padding: 14,
                         background: theme.dialogBg, color: theme.text,
                         border: `1px solid ${theme.border}`, borderRadius: 10,

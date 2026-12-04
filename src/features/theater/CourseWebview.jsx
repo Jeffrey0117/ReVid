@@ -129,7 +129,36 @@ export const CourseWebview = ({
             return null;
           }
 
+          // YouTube rewrites its player's inline size and position on every
+          // layout, so a stylesheet does it instead, and nothing is hidden:
+          // the player is simply laid over the page.
+          var YT_FOCUS_CSS = [
+            'html, body { background: #000 !important; overflow: hidden !important; }',
+            '#masthead-container { display: none !important; }',
+            '#movie_player { position: fixed !important; left: 0 !important; top: 0 !important;',
+            '  width: 100vw !important; height: 100vh !important; z-index: 2147483647 !important; background: #000 !important; }',
+            '#movie_player video.html5-main-video { left: 0 !important; top: 0 !important;',
+            '  width: 100vw !important; height: 100vh !important; object-fit: contain !important; }'
+          ].join(' ');
+          function enterYouTubeFocus(player) {
+            var style = document.getElementById('__revid_yt_focus');
+            if (!style) {
+              style = document.createElement('style');
+              style.id = '__revid_yt_focus';
+              style.textContent = YT_FOCUS_CSS;
+              document.head.appendChild(style);
+            }
+            window.__revidFocusTarget = player;
+            window.dispatchEvent(new Event('resize'));
+            return true;
+          }
+
           window.__revidEnterFocus = function() {
+            // YouTube: its own player box. Walking up from the video finds the
+            // whole page (ytd-app) instead, or, while the player is still being
+            // built, a video outside it, and then the entire page got hidden.
+            var ytPlayer = document.querySelector('#movie_player');
+            if (ytPlayer && ytPlayer.querySelector('video')) return enterYouTubeFocus(ytPlayer);
             var video = findVideoInShadow();
             if (!video) {
               console.log('[ReVid] Focus: No video found');
@@ -193,11 +222,35 @@ export const CourseWebview = ({
             document.body.style.setProperty('overflow', 'hidden', 'important');
             document.body.style.setProperty('margin', '0', 'important');
             document.body.style.setProperty('padding', '0', 'important');
+            window.dispatchEvent(new Event('resize'));
+
+            // Pages rebuild their player (YouTube does on every new video): if
+            // the box we kept is gone or has no size, the user sees a blank
+            // page, so take it again.
+            clearInterval(window.__revidFocusGuard);
+            window.__revidFocusGuard = setInterval(function() {
+              var t = window.__revidFocusTarget;
+              if (!t) return;
+              var r = t.getBoundingClientRect();
+              var hasVideo = t.tagName === 'VIDEO' || !!t.querySelector('video');
+              if (!t.isConnected || !hasVideo || r.width < 2 || r.height < 2) {
+                window.__revidExitFocus();
+                window.__revidEnterFocus();
+              }
+            }, 1500);
 
             return true;
           };
 
           window.__revidExitFocus = function() {
+            var ytStyle = document.getElementById('__revid_yt_focus');
+            if (ytStyle) {
+              ytStyle.remove();
+              window.__revidFocusTarget = null;
+              window.dispatchEvent(new Event('resize'));
+            }
+            clearInterval(window.__revidFocusGuard);
+            window.__revidFocusGuard = null;
             // Restore hidden elements
             if (window.__revidOriginalStyles) {
               for (var i = 0; i < window.__revidOriginalStyles.length; i++) {
