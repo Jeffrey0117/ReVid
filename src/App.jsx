@@ -165,8 +165,9 @@ export default function App() {
     // otherwise added to a "一起播" folder so it stays findable afterwards.
     const theaterRef = useRef(theater);
     theaterRef.current = theater;
-    useEffect(() => {
-        setOpenUrlHandler((url) => {
+    // Any link, from a plugin or pasted by hand: YouTube goes to the theater,
+    // anything else straight to the viewer.
+    const openAnyUrl = useCallback((url) => {
             const videoId = extractYouTubeVideoId(url);
             if (!videoId) { setRemoteUrl(url); setViewMode('viewer'); return; }
             const th = theaterRef.current;
@@ -184,9 +185,11 @@ export default function App() {
             th.selectFolder(folder.id);
             th.openCourse(course.id);
             setViewMode('theater');
-        });
-        return () => setOpenUrlHandler(null);
     }, []);
+    useEffect(() => {
+        setOpenUrlHandler(openAnyUrl);
+        return () => setOpenUrlHandler(null);
+    }, [openAnyUrl]);
     const showMusicPlayer = !!theater.selectedFolder?.musicMode && !webPlayback;
     // Track-list sidebar beside the full music-album view (remembered).
     const [showMusicPlaylist, setShowMusicPlaylist] = useState(() => localStorage.getItem('revid-music-playlist') !== 'hidden');
@@ -2793,7 +2796,7 @@ export default function App() {
             {showPlayUrlDialog && (
                 <PlayUrlDialog
                     onClose={() => setShowPlayUrlDialog(false)}
-                    onPlay={(url) => { setRemoteUrl(url); setViewMode('viewer'); }}
+                    onPlay={openAnyUrl}
                     onDownload={(url) => {
                         window.electronAPI?.downloadVideo?.(url, downloadNameFor(url));
                     }}
