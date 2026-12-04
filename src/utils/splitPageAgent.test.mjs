@@ -134,7 +134,7 @@ test('what the page itself does is reported, but not what the agent did', () => 
 // Picking another video inside YouTube is how one machine moves everyone on.
 test('moving to another video in the page is reported with its id', () => {
     const p = makePage();
-    p.agent.update({ connected: true, remote: { seq: 1, playing: false, position: 5, at: 0, video: 'abc123' } });
+    p.agent.update({ connected: true, host: true, remote: { seq: 1, playing: false, position: 5, at: 0, video: 'abc123' } });
     p.advance(1000);
     p.sandbox.location.href = 'https://www.youtube.com/watch?v=zzzzzzzzzzz';
     p.video.play();
@@ -156,7 +156,7 @@ test('status says whether the page\'s <video> has been taken hold of', () => {
 test('a fresh page on a video nobody shared announces it, without touching it', () => {
     const p = makePage();
     p.video.currentTime = 7;
-    p.agent.update({ connected: true, remote: { seq: 4, playing: true, position: 99, at: 0, video: 'otherVideo1' } });
+    p.agent.update({ connected: true, host: true, remote: { seq: 4, playing: true, position: 99, at: 0, video: 'otherVideo1' } });
     assert.equal(p.video.currentTime, 7, 'positions of another video are not applied here');
     const msg = JSON.parse(p.logs.at(-1).slice(REPORT_PREFIX.length));
     assert.deepEqual(msg, { action: 'pause', position: 7, video: 'abc123' });
@@ -200,4 +200,46 @@ test('while playing, a page running ahead is slowed down', () => {
     p.tick();
     assert.ok(p.video.playbackRate < 1, `rate ${p.video.playbackRate}`);
     assert.equal(p.agent.status().diffMs, 50);
+});
+
+// The loop from the real two-machine run (2026-12-04): YouTube takes longer
+// than the 600 ms quiet window to finish a seek over the network, so the
+// page's own 'seeked' came back as if someone had dragged the bar. The
+// command went out, both machines followed it, seeked late again: stop, play,
+// stop, play, forever.
+test('a late seeked from following the state is not sent back', () => {
+    const p = makePage();
+    p.agent.update({ connected: true, offset: 0, remote: { seq: 1, playing: false, position: 42, at: 0, video: 'abc123' } });
+    p.advance(3000); // the network was slow
+    p.video.fire('seeked');
+    assert.equal(p.logs.length, 0);
+});
+
+test('a late play from following a start is not sent back', () => {
+    const p = makePage();
+    p.agent.update({ connected: true, offset: 0, remote: { seq: 1, playing: true, position: 10, at: 1_000_000, video: 'abc123' } });
+    p.advance(3000);
+    p.video.paused = true;
+    p.video.play();
+    assert.equal(p.logs.length, 0);
+});
+
+test('a real drag of the bar is still sent, however late', () => {
+    const p = makePage();
+    p.agent.update({ connected: true, offset: 0, remote: { seq: 1, playing: false, position: 42, at: 0, video: 'abc123' } });
+    p.advance(3000);
+    p.video.currentTime = 200;
+    p.video.fire('seeked');
+    assert.equal(JSON.parse(p.logs.at(-1).slice(REPORT_PREFIX.length)).action, 'seek');
+});
+
+// The other half of that run: the second machine opened on the video it
+// had last time, announced it, dragged the host there, was dragged back,
+// reloaded, announced again... Only the host moves everyone to a video.
+test('a machine that is not the host never announces its video', () => {
+    const p = makePage();
+    p.agent.update({ connected: true, host: false, remote: { seq: 4, playing: true, position: 99, at: 0, video: 'otherVideo1' } });
+    p.advance(1000);
+    p.video.play();
+    assert.equal(p.logs.length, 0);
 });

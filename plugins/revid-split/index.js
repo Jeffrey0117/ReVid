@@ -72,7 +72,7 @@ const REPORT_PREFIX = '__REVID_SPLIT__';
 function pageAgent(expectedPos, decide) {
     if (window.__revidSplit) return;
     var SUPPRESS_MS = 600;
-    var cfg = { role: 'full', freq: 120, volume: 1, manualMs: 0, offset: 0, remote: null, connected: false };
+    var cfg = { role: 'full', freq: 120, volume: 1, manualMs: 0, offset: 0, remote: null, connected: false, host: false };
     var lastSeq = null;
     var announced = false;   // this page told the others "I'm on a new video"
     var suppressUntil = 0, skipTicks = 0, justSeeked = false, seekLead = 0.08, lastDiffMs = null;
@@ -154,12 +154,28 @@ function pageAgent(expectedPos, decide) {
         // Freshly opened on the shared video: its autoplay is not a command.
         // (On a different video it is: someone picked something new.)
         if (lastSeq === null && cfg.remote && cfg.remote.video === videoId()) return;
+        if (alreadyShared(action, v)) return;
+        // Only the host moves everyone to another video.
+        if (!cfg.host && cfg.remote && cfg.remote.video && cfg.remote.video !== videoId()) return;
         console.log('__REVID_SPLIT__' + JSON.stringify({ action: action, position: v.currentTime, video: videoId() }));
     }
 
     // Positions in the shared state only mean something for the same video.
     // An empty name is the fresh state nobody has played anything in yet.
     function sameVideo(s) { return !s.video || s.video === videoId(); }
+
+    // What the page did already matches the shared state: it is this page
+    // following it (a seek over the network can end seconds later), not
+    // someone's choice. Sending it back starts a loop between the machines.
+    function alreadyShared(action, v) {
+        var s = cfg.remote;
+        if (!s || !s.video || !sameVideo(s)) return false;
+        var serverNow = now() + cfg.offset;
+        if (action === 'play') return s.playing;
+        if (action === 'pause') return !s.playing || serverNow < s.at;
+        var expected = s.playing ? expectedPos(s, Math.max(serverNow, s.at)) : s.position;
+        return Math.abs(v.currentTime - expected) < 1.5;
+    }
 
     function bind(v) {
         if (bound === v) return;
@@ -230,7 +246,7 @@ function pageAgent(expectedPos, decide) {
                 // video got there by someone's choice (they picked it here):
                 // announce it, and the others come here. A page that was
                 // following just waits; ReVid moves it to the new video.
-                if (lastSeq === null && !announced && !inAd()) {
+                if (cfg.host && lastSeq === null && !announced && !inAd()) {
                     announced = true;
                     console.log('__REVID_SPLIT__' + JSON.stringify({
                         action: v.paused ? 'pause' : 'play', position: v.currentTime, video: videoId()
@@ -405,7 +421,7 @@ function pushToPage() {
     if (!page.handle) return;
     const cfg = {
         role: prefs.role, freq: prefs.freq, volume: prefs.volume, manualMs: prefs.manualMs,
-        offset: link.offset, remote: link.remote, connected: Boolean(link.origin)
+        offset: link.offset, remote: link.remote, connected: Boolean(link.origin), host: link.isHost
     };
     const js = AGENT_SRC + '\nwindow.__revidSplit && window.__revidSplit.update(' + JSON.stringify(cfg) + ');';
     page.handle.exec(js).catch(() => { /* page navigating; the next dom-ready re-offers it */ });
@@ -435,7 +451,10 @@ function onPage(handle) {
         if (typeof msg !== 'string' || !msg.startsWith(REPORT_PREFIX)) return;
         try {
             const r = JSON.parse(msg.slice(REPORT_PREFIX.length));
-            if (['play', 'pause', 'seek'].includes(r.action)) sendCommand(r.action, r.position, r.video);
+            if (!['play', 'pause', 'seek'].includes(r.action)) return;
+            const shared = link.remote?.video;
+            if (!link.isHost && shared && r.video !== shared) return; // only the host changes the video
+            sendCommand(r.action, r.position, r.video);
         } catch (e) { /* not ours */ }
     });
     pushToPage();
