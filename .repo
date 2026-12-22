@@ -1,11 +1,11 @@
 {
   "repo": 1,
   "name": "ReVid",
-  "what": "ReVid - desktop video player for learning a language from what you watch: auto transcription, movable subtitles, word lookup, chapters, LAN share, two-computer split playback (one speaker bass, one vocals, in sync)",
+  "what": "ReVid - desktop video player for learning a language from what you watch: transcribes a folder of episodes, translates the lines into Chinese, looks up a clicked word, shares the folder on the LAN",
   "kind": "app",
   "work": {
     "guide": "CLAUDE.md",
-    "run": "npm run dev",
+    "run": "npm run electron:dev",
     "test": "npm test",
     "build": "npm run build"
   }
