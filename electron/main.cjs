@@ -43,7 +43,11 @@ if (app.isPackaged) {
 
 // Course pages come from the internet: decide what they may load and which
 // permissions they get, for every session, before any of them exists.
-webGuard.install({ app, isAppSession: (ses) => ses === session.defaultSession });
+webGuard.install({
+    app,
+    isAppSession: (ses) => ses === session.defaultSession,
+    openExternal: (url) => { shell.openExternal(url).catch(() => {}); }
+});
 
 // Auto-update (packaged builds only): check GitHub Releases on launch and every
 // half hour while open, download in the background, then tell the window so it

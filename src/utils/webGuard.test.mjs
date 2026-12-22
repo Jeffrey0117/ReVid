@@ -96,6 +96,7 @@ test('a course view pointed at a file is stopped before it attaches', () => {
     const { app } = fakeApp();
     guard.install({ app, isAppSession: () => false });
     const contents = new EventEmitter();
+    contents.setWindowOpenHandler = () => {};
     app.emit('web-contents-created', {}, contents);
 
     const attach = (src) => {
@@ -105,4 +106,57 @@ test('a course view pointed at a file is stopped before it attaches', () => {
     };
     assert.equal(attach('https://example.com/course'), true);
     assert.equal(attach('file://attacker-host/share/x.html'), false);
+});
+
+// A link in the app's own window (a course's address in the info panel) would
+// otherwise open a second window in the app's session, where the page is given
+// the camera, the microphone, the clipboard and the location without asking.
+function appContents(session) {
+    const contents = new EventEmitter();
+    contents.session = session;
+    contents.setWindowOpenHandler = (fn) => { contents.openHandler = fn; };
+    return contents;
+}
+
+test('a link in the app\'s own window opens no window; a web address goes to the browser', () => {
+    const { app, session } = fakeApp();
+    const sent = [];
+    guard.install({ app, isAppSession: (s) => s === session, openExternal: (url) => { sent.push(url); } });
+    const contents = appContents(session);
+    app.emit('web-contents-created', {}, contents);
+
+    assert.equal(typeof contents.openHandler, 'function', 'nothing decides what a new window may be');
+    assert.deepEqual(contents.openHandler({ url: 'https://course.example/lesson/1' }), { action: 'deny' });
+    assert.deepEqual(sent, ['https://course.example/lesson/1']);
+});
+
+test('an address that is not the web opens no window and starts no program', () => {
+    const { app, session } = fakeApp();
+    const sent = [];
+    guard.install({ app, isAppSession: (s) => s === session, openExternal: (url) => { sent.push(url); } });
+    const contents = appContents(session);
+    app.emit('web-contents-created', {}, contents);
+
+    for (const bad of ['file:///C:/Windows/System32/calc.exe', 'file://attacker-host/share/x.html',
+        'ms-msdt:/id', 'javascript:alert(1)', 'local-video:///C:/x.mp4', 'about:blank', '', undefined]) {
+        assert.deepEqual(contents.openHandler({ url: bad }), { action: 'deny' }, String(bad));
+    }
+    assert.deepEqual(sent, []);
+});
+
+test('a course page may still open its own window, in its own session', () => {
+    const { app, session } = fakeApp();
+    const sent = [];
+    guard.install({ app, isAppSession: (s) => s === session, openExternal: (url) => { sent.push(url); } });
+    const contents = appContents({ course: true });
+    app.emit('web-contents-created', {}, contents);
+
+    assert.deepEqual(contents.openHandler({ url: 'https://accounts.example/login' }), { action: 'allow' });
+    assert.deepEqual(sent, []);
+});
+
+test('the app tells the guard how to reach the browser', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const main = await readFile(new URL('../../electron/main.cjs', import.meta.url), 'utf8');
+    assert.match(main, /webGuard\.install\(\{[^}]*openExternal:/s);
 });

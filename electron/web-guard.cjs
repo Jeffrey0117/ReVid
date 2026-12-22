@@ -42,14 +42,31 @@ function isPermissionAllowed(permission, { isGuest }) {
     return GUEST_PERMISSIONS.has(permission);
 }
 
-// Wires the two decisions into Electron. isAppSession(session) says whether a
-// session is the app's own.
+// A link that asks for a new window (target="_blank", window.open).
+//
+// From the app's own window it never gets one: the new window would be in the
+// app's session, and there a page is granted everything (see above), so the
+// site behind a course's address would get the camera, the microphone, the
+// clipboard and the location without asking. A web address is handed to the
+// user's browser; anything else (file:, a program's own link scheme) is
+// dropped.
+//
+// A course page opening a window (a sign-in pop-up) stays as it was: that
+// window is in the course's session and on the short list.
+function windowOpenDecision(url, { isGuest }) {
+    if (isGuest) return { action: 'allow', external: null };
+    return { action: 'deny', external: isWebUrl(url) ? url.trim() : null };
+}
+
+// Wires the decisions into Electron. isAppSession(session) says whether a
+// session is the app's own; openExternal(url) shows a web address in the
+// user's browser.
 //
 // The line is drawn by session, not by kind of page: the app's window lives in
 // its own session, every course platform in another. A window that a course
 // page opens for itself is not a course view any more, but it is still in the
 // course's session — so it stays on the short list too.
-function install({ app, isAppSession }) {
+function install({ app, isAppSession, openExternal }) {
     const guard = (ses) => {
         // Asked each time rather than once: while a session is being created
         // is too early to tell which one it is.
@@ -69,9 +86,16 @@ function install({ app, isAppSession }) {
         contents.on('will-attach-webview', (event, _webPreferences, params) => {
             if (!isWebviewSrcAllowed(params.src)) event.preventDefault();
         });
+        contents.setWindowOpenHandler(({ url }) => {
+            const decision = windowOpenDecision(url, { isGuest: !isAppSession(contents.session) });
+            if (decision.external && openExternal) openExternal(decision.external);
+            return { action: decision.action };
+        });
     });
 
     return { guard };
 }
 
-module.exports = { isWebUrl, isWebviewSrcAllowed, isPermissionAllowed, GUEST_PERMISSIONS, install };
+module.exports = {
+    isWebUrl, isWebviewSrcAllowed, isPermissionAllowed, windowOpenDecision, GUEST_PERMISSIONS, install
+};
