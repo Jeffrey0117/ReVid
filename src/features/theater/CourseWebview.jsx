@@ -3,6 +3,7 @@ import { getVideoDetectorScript } from '../../utils/webviewVideoDetector';
 import { useI18n } from '../../i18n.jsx';
 import { useTheme } from '../../theme.jsx';
 import { setPlaybackPage } from '../plugins/pluginRuntime';
+import { isSafeCourseUrl } from '../../utils/revidFile';
 
 /**
  * CourseWebview — renders a <webview> for a course URL with video detection.
@@ -1459,7 +1460,9 @@ export const CourseWebview = ({
         {/* Webview */}
         <webview
           ref={webviewRef}
-          src={url}
+          // Courses also arrive from sync and from older saved data, which
+          // never went through the import check.
+          src={isSafeCourseUrl(url) ? url : 'about:blank'}
           partition={partition}
           style={{ flex: 1, width: '100%', minHeight: 0, pointerEvents: 'auto' }}
           allowpopups="true"

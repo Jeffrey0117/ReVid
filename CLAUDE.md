@@ -6,7 +6,7 @@ Local-first desktop video viewer, editor, and "theater" for online courses. Sibl
 - Electron 31 (shell) + React 19 + Vite 6
 - Tailwind CSS v4 (`@tailwindcss/vite`)
 - Plyr (video player), ffmpeg-static (all video processing via spawned ffmpeg)
-- No TypeScript — plain `.jsx` / `.cjs`. No test framework configured.
+- No TypeScript — plain `.jsx` / `.cjs`. Tests: `npm test` (node:test, `src/**/*.test.mjs`).
 - Entry: `electron/main.cjs` (main process) loads Vite dev server (`localhost:3001`) or `dist/`; renderer entry `src/main.jsx` → `src/App.jsx`
 
 ## Directory structure
@@ -17,6 +17,8 @@ electron/
   ffmpeg-runner.cjs        ← runFfmpeg() job runner: per-op tracking, cancel-ffmpeg IPC backend, kill-all-on-quit
   theater-store.cjs        ← Atomic theater-data.json persistence (tmp→rename, .bak recovery, save chain)
   local-video-protocol.cjs ← local-video:// range-request protocol handler
+  web-guard.cjs            ← What internet pages may do: course views load http(s) only, course pages get no camera/mic/clipboard/etc.
+  safe-command.cjs         ← findOnPath(): start programs by full path from PATH, never by bare name; leaveLaunchFolder()
   preload.cjs    ← contextBridge → window.electronAPI (IPC surface, fs helpers, path)
   start.cjs      ← Dev launcher: spawns electron pointing at project root
 src/
@@ -55,10 +57,13 @@ npm run build          # vite build → dist/
 npm run preview        # preview built dist/
 ```
 
-There is no test, lint, or typecheck script.
+`npm test` runs the node:test files. There is no lint or typecheck script.
 
 ## Coding rules
 - Inline-style heavy; theme values come from `useTheme()` (`theme.bg`, `theme.accent`, …) rather than CSS classes.
 - All user-facing strings via `t()` from `useI18n()` — add keys for both `en` and `zh-TW`.
 - Native/filesystem/ffmpeg work belongs in `main.cjs` behind an `ipcMain.handle`, exposed through `preload.cjs`; never import node `fs`/`child_process` in renderer code.
 - IPC handlers return `{ success, ... }` / `{ success: false, error }` result objects.
+- Never `spawn('name')` by bare name — on Windows the current folder (the opened video's folder) is searched first. Use `findOnPath()` from `electron/safe-command.cjs`.
+- Anything a LAN device or web page can reach before a token check must answer with a status code, never throw (an exception there is uncaught in the main process).
+- Course URLs from files, sync or saved data are untrusted: http(s) only (`isSafeCourseUrl` in `src/utils/revidFile.js`).

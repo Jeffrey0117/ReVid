@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { extractYouTubeVideoId } from '../utils/youtubeUrl';
-import { validateRevidFile, revidToCourse } from '../utils/revidFile';
+import { validateRevidFile, revidToCourse, revidListToCourses } from '../utils/revidFile';
 import { touch, markDeleted, visibleFolders, normalizeLoadedFolders } from '../utils/theaterRecords';
 
 const generateId = () => `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
@@ -381,9 +381,9 @@ export const useWebTheater = () => {
     const now = Date.now();
     const importedFolders = (collectionData.folders || []).map(folder => ({
       id: generateId(),
-      name: folder.name || 'Imported Folder',
-      platform: folder.platform || 'custom',
-      courses: (folder.courses || []).map(c => revidToCourse(c)),
+      name: folder?.name || 'Imported Folder',
+      platform: folder?.platform || 'custom',
+      courses: revidListToCourses(folder?.courses),
       createdAt: now,
       updatedAt: now,
       deletedAt: null,

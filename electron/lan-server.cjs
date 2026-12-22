@@ -216,13 +216,33 @@ function streamVideo(req, res, filePath) {
     onError(fs.createReadStream(filePath)).pipe(res);
 }
 
+// Constant-time compare so the token can't be guessed a character at a time.
+// The lengths compared are byte lengths: timingSafeEqual throws when they
+// differ, and a string of the same length in characters can be longer in bytes.
+function tokenMatches(given) {
+    if (typeof given !== 'string' || !token) return false;
+    const a = Buffer.from(given);
+    const b = Buffer.from(token);
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+// This is reachable by every device on the network before any token is
+// checked, and nothing above it catches: whatever goes wrong while answering
+// has to end as a status code, not as an exception in the main process.
 function handle(req, res) {
-    const url = new URL(req.url, 'http://x');
+    try {
+        route(req, res);
+    } catch (e) {
+        if (!res.headersSent) res.writeHead(500);
+        res.end();
+    }
+}
+
+function route(req, res) {
+    let url;
+    try { url = new URL(req.url, 'http://x'); } catch (e) { res.writeHead(400); res.end(); return; }
     const given = url.searchParams.get('k') || '';
-    // Constant-time compare so the token can't be guessed a character at a time.
-    const ok = token && given.length === token.length
-        && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(token));
-    if (!ok) { res.writeHead(401, { 'Content-Type': 'text/plain' }); res.end('unauthorized'); return; }
+    if (!tokenMatches(given)) { res.writeHead(401, { 'Content-Type': 'text/plain' }); res.end('unauthorized'); return; }
 
     if (url.pathname === '/' || url.pathname === '/index.html') {
         const html = require('./lan-page.cjs').render(token);
@@ -370,4 +390,11 @@ function status() {
         : { running: false };
 }
 
-module.exports = { start, stop, status, resume, rotateToken, setStatePath, srcForPath };
+// For tests: the request handler without opening a port on the network, and a
+// way to give it a token and a folder to serve.
+function setForTest({ token: t = null, root = null } = {}) {
+    token = t;
+    servedRoot = root;
+}
+
+module.exports = { start, stop, status, resume, rotateToken, setStatePath, srcForPath, handle, setForTest };

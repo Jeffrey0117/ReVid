@@ -8,6 +8,7 @@ const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const library = require('./library-file.cjs');
+const { findOnPath } = require('./safe-command.cjs');
 
 const MAX_ANSWERS = 8;
 const TIMEOUT_MS = 90000;
@@ -102,7 +103,16 @@ function runClaude(prompt) {
         // No shell: it concatenates rather than escapes, so a system prompt
         // containing spaces would arrive in pieces. The CLI is a real
         // executable on every platform, so PATH lookup is enough.
-        const child = spawn('claude', args, { windowsHide: true });
+        //
+        // Looked up on PATH here rather than by the system: started by bare
+        // name, Windows would try the current folder first, which is the
+        // folder of whatever video the app was opened with.
+        const command = findOnPath('claude');
+        if (!command) {
+            reject(new Error('The claude command was not found on this machine.'));
+            return;
+        }
+        const child = spawn(command, args, { windowsHide: true });
 
         let out = '';
         let err = '';

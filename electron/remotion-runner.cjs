@@ -10,6 +10,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawn, spawnSync } = require('child_process');
+const { findOnPath } = require('./safe-command.cjs');
 
 const SERVER_ENTRY = 'render-server.mjs';
 
@@ -37,8 +38,14 @@ function findRemotionDir() {
 function nodeCommand() {
     // No shell: it would concatenate rather than escape, and PATH lookup
     // already happens without one.
-    const probe = spawnSync('node', ['--version'], { encoding: 'utf8', windowsHide: true });
-    if (!probe.error && probe.status === 0) return { cmd: 'node', env: {} };
+    //
+    // The full path from PATH, never the bare name: by name, Windows tries the
+    // current folder first — the folder of the video the app was opened with.
+    const node = findOnPath('node');
+    if (node) {
+        const probe = spawnSync(node, ['--version'], { encoding: 'utf8', windowsHide: true });
+        if (!probe.error && probe.status === 0) return { cmd: node, env: {} };
+    }
     return { cmd: process.execPath, env: { ELECTRON_RUN_AS_NODE: '1' } };
 }
 

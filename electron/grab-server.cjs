@@ -92,6 +92,12 @@ function handle(req, res) {
         if (tooBig) return;
         let payload;
         try { payload = JSON.parse(body); } catch (e) { res.writeHead(400, cors); res.end(); return; }
+        // "null" and "42" are valid JSON. Reading .token off them throws, and
+        // this runs before the token check — any page in the browser could
+        // send it.
+        if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+            res.writeHead(400, cors); res.end(); return;
+        }
 
         if (!sameToken(payload.token)) {
             res.writeHead(401, { ...cors, 'Content-Type': 'application/json' });
@@ -141,4 +147,10 @@ function status() {
     return server ? { running: true, port: PORT, token } : { running: false, token };
 }
 
-module.exports = { start, stop, status, setStatePath, rotateToken, PORT };
+// For tests: the request handler without binding the fixed port.
+function setForTest({ token: t = null, handler = null } = {}) {
+    token = t;
+    onGrab = handler;
+}
+
+module.exports = { start, stop, status, setStatePath, rotateToken, PORT, handle, setForTest };

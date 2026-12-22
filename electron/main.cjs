@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, protocol, shell, net } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, protocol, shell, net, session } = require('electron');
 const createFamily = require('family-kit');
 const path = require('path');
 const fs = require('fs');
@@ -49,6 +49,26 @@ const askEpisodes = require('./ask-episodes.cjs');
 const { registerTheaterStore, drainTheaterSaves } = require('./theater-store.cjs');
 const { registerSyncClient, drainSyncRequests } = require('./sync-client.cjs');
 const { registerLocalVideoProtocol } = require('./local-video-protocol.cjs');
+const webGuard = require('./web-guard.cjs');
+const { leaveLaunchFolder } = require('./safe-command.cjs');
+
+// Opened from Explorer, the app starts in the folder of the video. Programs
+// started by name are looked for there first on Windows, so a node.exe or
+// reg.exe placed beside a shared video would run. Step out before anything is
+// started. Packaged builds only: in development the project folder is the
+// current folder on purpose.
+if (app.isPackaged) {
+    process.argv = leaveLaunchFolder({
+        argv: process.argv,
+        cwd: process.cwd(),
+        execPath: process.execPath,
+        chdir: (dir) => process.chdir(dir)
+    });
+}
+
+// Course pages come from the internet: decide what they may load and which
+// permissions they get, for every session, before any of them exists.
+webGuard.install({ app, isAppSession: (ses) => ses === session.defaultSession });
 
 // Auto-update (packaged builds only): check GitHub Releases on launch and every
 // half hour while open, download in the background, then tell the window so it
@@ -2769,7 +2789,13 @@ const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
     app.quit();
 } else {
-    app.on('second-instance', (_event, argv) => {
+    app.on('second-instance', (_event, rawArgv, workingDirectory) => {
+        // The other process's paths are relative to where it was started.
+        const argv = rawArgv.map((arg, i) => (
+            i > 0 && arg && !arg.startsWith('-') && !path.isAbsolute(arg) && workingDirectory
+                ? path.resolve(workingDirectory, arg)
+                : arg
+        ));
         if (mainWindow) {
             if (mainWindow.isMinimized()) mainWindow.restore();
             mainWindow.focus();
