@@ -36,7 +36,7 @@ src/
     viewer/      ← VideoViewer (single-video Plyr playback)
     editor/      ← VideoEditor + CropOverlay + TrimTimeline (spatial crop / trim)
     mini-player/ ← Floating always-on-top mini player window
-    theater/     ← Online course viewer: webview/YouTube playback, folders, upload, export, progress tracking
+    theater/     ← Online course viewer: webview/YouTube playback (page-injected scripts in webviewScripts.js), folders, upload, export, progress tracking
   hooks/         ← useVideoFileSystem, useKeyboardNav, useSortFilter, usePins, usePlaybackSpeed, useWebTheater, useYouTubePlayer
   utils/         ← revidFile (validation), videoMetadata, videoThumbnails, youtubeUrl, platformDetect, webviewVideoDetector
 docs/FEATURE-PLAN.md
