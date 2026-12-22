@@ -646,15 +646,8 @@ export default function App() {
         sortBy, setSortBy,
         sortDir, toggleSortDir,
         filterExt, setFilterExt,
-        availableExtensions,
-        originalIndexOf,
-        displayIndexOf
+        availableExtensions
     } = useSortFilter(files);
-
-    const displayCurrentIndex = useMemo(
-        () => displayIndexOf(currentIndex),
-        [displayIndexOf, currentIndex]
-    );
 
     const gridFiles = useMemo(
         () => showPinnedOnly ? displayFiles.filter(f => isPinned(f)) : displayFiles,
@@ -941,23 +934,6 @@ export default function App() {
         if (api?.path?.basename) return api.path.basename(currentPath);
         return currentPath.split(/[\\/]/).pop() || currentPath;
     }, [currentPath]);
-
-    const sidebarIcon = useMemo(() => {
-        if (sidebarPosition === 'left') {
-            return (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <rect width="18" height="18" x="3" y="3" rx="2" />
-                    <path d="M9 3v18" />
-                </svg>
-            );
-        }
-        return (
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <rect width="18" height="18" x="3" y="3" rx="2" />
-                <path d="M3 15h18" />
-            </svg>
-        );
-    }, [sidebarPosition]);
 
     const sidebarTitle = useMemo(() => {
         return sidebarPosition === 'left' ? t('switchToBottom') : t('switchToLeft');

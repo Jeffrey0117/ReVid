@@ -20,7 +20,7 @@ import {
 } from '../../utils/chapters';
 import { isHlsUrl, isRemoteSource } from '../../utils/remoteSource';
 import {
-    anchorToTop, dropAnchor, clampTop, DRAG_THRESHOLD, widthPctFrom, scaleFrom
+    dropAnchor, clampTop, DRAG_THRESHOLD, widthPctFrom, scaleFrom
 } from '../../utils/subtitlePosition';
 import { SubtitleCue } from './SubtitleCue';
 import { toReelStyle } from '../../utils/reelStyle';

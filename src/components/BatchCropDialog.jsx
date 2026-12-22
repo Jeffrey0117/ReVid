@@ -1,5 +1,5 @@
-import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
-import { getVideoMetadata, formatDuration } from '../utils/videoMetadata';
+import { useState, useCallback, useEffect, useRef } from 'react';
+import { getVideoMetadata } from '../utils/videoMetadata';
 import { toLocalVideoUrl } from '../utils/localVideoUrl';
 
 const getElectronAPI = () => window.electronAPI || null;

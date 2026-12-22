@@ -2,7 +2,7 @@ import { useState, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useTheme } from '../../theme.jsx';
 import { useI18n } from '../../i18n.jsx';
-import { createRevidFile, generateRevidFileName } from '../../utils/revidFile';
+import { createRevidFile } from '../../utils/revidFile';
 import { loadUploadConfig } from './UploadSettings.jsx';
 import { useLetMeUse } from '../../hooks/useLetMeUse';
 

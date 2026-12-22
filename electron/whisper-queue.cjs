@@ -2,7 +2,6 @@
 // job runs at a time; everything else waits. The video the user is actually
 // watching jumps ahead of the folder sweep.
 const fs = require('fs');
-const path = require('path');
 
 // HIGH: the video on screen. LOW: the rest of its folder. IDLE: the other
 // seasons — queued so the library finishes on its own, but never ahead of

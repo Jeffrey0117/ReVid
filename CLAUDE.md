@@ -30,7 +30,7 @@ electron/
 src/
   App.jsx        ← Root: toolbar, 3 view modes (grid / viewer / theater), wires all dialogs (~2300 lines)
   main.jsx       ← React root; theme.jsx + i18n.jsx providers
-  components/    ← Grid, sidebar, filmstrip, thumbnail bars, + *Dialog.jsx tool dialogs (Screenshot, Gif, Compress, Audio, Speed, BatchCrop, BatchRename, Concat)
+  components/    ← Grid, thumbnail bar (VideoThumbnailBar: left sidebar or bottom filmstrip), + *Dialog.jsx tool dialogs (Screenshot, Gif, Compress, Audio, Speed, BatchCrop, BatchRename, Concat)
   components/icons/ ← Inline SVG icon components
   features/
     viewer/      ← VideoViewer (single-video Plyr playback)

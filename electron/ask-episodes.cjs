@@ -6,7 +6,6 @@
 // there is no second API key to configure and nothing new to sign up for.
 const { spawn } = require('child_process');
 const path = require('path');
-const fs = require('fs');
 const library = require('./library-file.cjs');
 const { findOnPath } = require('./safe-command.cjs');
 
