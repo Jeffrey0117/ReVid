@@ -18,7 +18,6 @@ import { zoneAt, pictureBox } from '../../utils/videoZones';
 import {
     chapterAt, chapterBands, chapterCountdown, overlayScale
 } from '../../utils/chapters';
-import Hls from 'hls.js';
 import { isHlsUrl, isRemoteSource } from '../../utils/remoteSource';
 import {
     anchorToTop, dropAnchor, clampTop, DRAG_THRESHOLD, widthPctFrom, scaleFrom
@@ -422,6 +421,9 @@ export const VideoViewer = ({
     onSelectVideoRef.current = onSelectVideo;
     const flashTimerRef = useRef(0);
     const hlsRef = useRef(null);
+    // Counts source changes, so an hls.js that finishes loading late can tell
+    // it is no longer wanted.
+    const hlsLoadRef = useRef(0);
     const [remoteError, setRemoteError] = useState(null);
 
     // Chapter markers, when the video has any. A handful of named ranges with
@@ -568,7 +570,9 @@ export const VideoViewer = ({
             video.removeEventListener('seeked', onPluginSeeked);
             setControlsSlot(null);
             // Before the element goes: an attached hls.js keeps a reference
-            // to it and keeps fetching segments.
+            // to it and keeps fetching segments. Bump the counter too, so one
+            // still being fetched does not attach to an element that is gone.
+            hlsLoadRef.current += 1;
             if (hlsRef.current) { hlsRef.current.destroy(); hlsRef.current = null; }
             player.destroy();
             plyrRef.current = null;
@@ -605,19 +609,35 @@ export const VideoViewer = ({
         // video nobody is watching and then fights the next one for the
         // element.
         if (hlsRef.current) { hlsRef.current.destroy(); hlsRef.current = null; }
-        if (isHlsUrl(src) && Hls.isSupported()) {
-            const hls = new Hls({ enableWorker: true });
-            hlsRef.current = hls;
-            hls.on(Hls.Events.ERROR, (_e, data) => {
-                if (!data?.fatal) return;
-                // Network and media faults are recoverable; anything else is
-                // the stream being gone or refusing us.
-                if (data.type === Hls.ErrorTypes.NETWORK_ERROR) hls.startLoad();
-                else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
-                else setRemoteError(data.details || 'stream failed');
+        hlsLoadRef.current += 1;
+        if (isHlsUrl(src)) {
+            // hls.js is ~500 kB and only streams need it, so it is fetched the
+            // first time one is played instead of with every launch. The
+            // source may have changed again by the time it arrives.
+            const thisLoad = hlsLoadRef.current;
+            // Let go of the previous video now. Left playing while hls.js is
+            // on its way, its timeupdate would be saved as the position of
+            // this stream (the position is keyed by the current src).
+            video.removeAttribute('src');
+            video.load();
+            import('hls.js').then(({ default: Hls }) => {
+                if (hlsLoadRef.current !== thisLoad) return;
+                if (!Hls.isSupported()) { video.src = src; return; }
+                const hls = new Hls({ enableWorker: true });
+                hlsRef.current = hls;
+                hls.on(Hls.Events.ERROR, (_e, data) => {
+                    if (!data?.fatal) return;
+                    // Network and media faults are recoverable; anything else is
+                    // the stream being gone or refusing us.
+                    if (data.type === Hls.ErrorTypes.NETWORK_ERROR) hls.startLoad();
+                    else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
+                    else setRemoteError(data.details || 'stream failed');
+                });
+                hls.loadSource(src);
+                hls.attachMedia(video);
+            }).catch((e) => {
+                if (hlsLoadRef.current === thisLoad) setRemoteError(e?.message || 'stream failed');
             });
-            hls.loadSource(src);
-            hls.attachMedia(video);
         } else {
             video.src = src;
         }

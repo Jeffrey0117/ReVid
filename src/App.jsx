@@ -6,22 +6,13 @@ import { VideoThumbnailBar } from './components/VideoThumbnailBar';
 import { useVideoFileSystem } from './hooks/useVideoFileSystem';
 import { useKeyboardNav } from './hooks/useKeyboardNav';
 import { useSortFilter, SORT_OPTIONS } from './hooks/useSortFilter';
-import { ScreenshotDialog } from './components/ScreenshotDialog';
-import { GifDialog } from './components/GifDialog';
-import { BatchCropDialog } from './components/BatchCropDialog';
-import { CompressDialog } from './components/CompressDialog';
-import { AudioDialog } from './components/AudioDialog';
-import { SpeedDialog } from './components/SpeedDialog';
 import { getCachedMetadata } from './utils/videoMetadata';
 import { usePins } from './hooks/usePins';
-import { BatchRenameDialog } from './components/BatchRenameDialog';
-import { ConcatDialog } from './components/ConcatDialog';
 import { useI18n } from './i18n.jsx';
 import { useTheme } from './theme.jsx';
 import { useWebTheater } from './hooks/useWebTheater';
 import { toLocalVideoUrl } from './utils/localVideoUrl';
 import { toPlayableSrc, downloadNameFor } from './utils/remoteSource';
-import { PlayUrlDialog } from './components/PlayUrlDialog';
 import { UpdateReadyNotice } from './components/UpdateReadyNotice';
 import { TheaterSearchBox } from './components/TheaterSearchBox';
 import { usePlaybackSpeed } from './hooks/usePlaybackSpeed';
@@ -39,11 +30,6 @@ import { UploadSettings } from './features/theater/UploadSettings';
 import { UploadDialog } from './features/theater/UploadDialog';
 import { SpeedControl } from './components/SpeedControl';
 import { InfoPanel } from './components/InfoPanel';
-import { BatchCutDialog } from './components/BatchCutDialog';
-import { PluginsDialog } from './features/plugins/PluginsDialog';
-import { StudyExportDialog } from './features/export/StudyExportDialog';
-import { ShareDialog } from './features/share/ShareDialog';
-import { TranscriptSearch } from './features/search/TranscriptSearch';
 import { ShowBrowser } from './features/show/ShowBrowser';
 import { FolderNav } from './components/FolderNav';
 import { useFolderHistory } from './hooks/useFolderHistory';
@@ -55,8 +41,26 @@ import { PluginPanelHost } from './features/plugins/PluginPanelHost';
 import { validateRevidFile } from './utils/revidFile';
 import { detectPlatform } from './utils/platformDetect';
 import { extractYouTubeVideoId } from './utils/youtubeUrl';
+import { lazyDialog } from './utils/lazyDialog.jsx';
 
 const VideoEditor = lazy(() => import('./features/editor/VideoEditor'));
+// Tools and dialogs are fetched the first time they are opened: together they
+// were a large part of what every launch had to download and run before the
+// first picture, and most sessions open none of them.
+const ScreenshotDialog = lazyDialog(() => import('./components/ScreenshotDialog'), 'ScreenshotDialog');
+const GifDialog = lazyDialog(() => import('./components/GifDialog'), 'GifDialog');
+const BatchCropDialog = lazyDialog(() => import('./components/BatchCropDialog'), 'BatchCropDialog');
+const CompressDialog = lazyDialog(() => import('./components/CompressDialog'), 'CompressDialog');
+const AudioDialog = lazyDialog(() => import('./components/AudioDialog'), 'AudioDialog');
+const SpeedDialog = lazyDialog(() => import('./components/SpeedDialog'), 'SpeedDialog');
+const BatchRenameDialog = lazyDialog(() => import('./components/BatchRenameDialog'), 'BatchRenameDialog');
+const ConcatDialog = lazyDialog(() => import('./components/ConcatDialog'), 'ConcatDialog');
+const PlayUrlDialog = lazyDialog(() => import('./components/PlayUrlDialog'), 'PlayUrlDialog');
+const BatchCutDialog = lazyDialog(() => import('./components/BatchCutDialog'), 'BatchCutDialog');
+const PluginsDialog = lazyDialog(() => import('./features/plugins/PluginsDialog'), 'PluginsDialog');
+const StudyExportDialog = lazyDialog(() => import('./features/export/StudyExportDialog'), 'StudyExportDialog');
+const ShareDialog = lazyDialog(() => import('./features/share/ShareDialog'), 'ShareDialog');
+const TranscriptSearch = lazyDialog(() => import('./features/search/TranscriptSearch'), 'TranscriptSearch');
 
 const getElectronAPI = () => window.electronAPI || null;
 

@@ -5,9 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>ReVid</title>
     <!-- Shared LetMeUse login (trio login wall). Reuses RePic's app id for now; swap to a
-         dedicated ReVid app id when one exists. defer so it never blocks first paint. -->
+         dedicated ReVid app id when one exists. async, NOT defer: deferred scripts and the
+         app's module script run in document order, so with defer React waited for this
+         network request before it could draw anything. useLetMeUse picks it up whenever
+         it arrives. -->
     <script src="https://letmeuse.isnowfriend.com/letmeuse.js"
-      defer
+      async
       data-app-id="app_5qXx5Wtv"
       data-theme="auto"
       data-locale="zh"

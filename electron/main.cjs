@@ -74,6 +74,9 @@ webGuard.install({ app, isAppSession: (ses) => ses === session.defaultSession })
 // half hour while open, download in the background, then tell the window so it
 // can offer "restart to update" (and install on the next quit regardless).
 const UPDATE_CHECK_MS = 30 * 60 * 1000;
+const FIRST_UPDATE_CHECK_MS = 6000;
+// How long after launch the hardware-encoder probe runs (see whenReady).
+const ENCODER_WARMUP_MS = 5000;
 let updater = null;
 let readyUpdate = null; // version downloaded and waiting for a restart
 
@@ -94,6 +97,14 @@ function setupAutoUpdater() {
     // anyway would download the payload and then fail at install time, so the
     // Mac build is told about new versions by the download page instead.
     if (process.platform === 'darwin') return;
+    // Loading electron-updater takes ~100-300 ms of main-process time, and in a
+    // packaged build the main process is also what serves the renderer its
+    // files. So it is loaded together with the first check, after first paint
+    // and the start of playback, not while the window is still coming up.
+    setTimeout(startUpdateChecks, FIRST_UPDATE_CHECK_MS);
+}
+
+function startUpdateChecks() {
     let autoUpdater;
     try {
         ({ autoUpdater } = require('electron-updater'));
@@ -117,9 +128,8 @@ function setupAutoUpdater() {
         if (readyUpdate) return; // one is already waiting for a restart
         autoUpdater.checkForUpdates().catch((e) => console.error('[updater] check failed:', e?.message || e));
     };
-    // Defer the first check so it doesn't compete with first paint / playback.
-    // ReVid often stays open for days, so keep looking after that too.
-    setTimeout(check, 6000);
+    // ReVid often stays open for days, so keep looking after the first check.
+    check();
     setInterval(check, UPDATE_CHECK_MS);
 }
 
@@ -2839,7 +2849,10 @@ app.whenReady().then(async () => {
     setupAutoUpdater();
 
     // Warm the hardware-encoder probe so the first export doesn't stall on it.
-    getH264Encoder();
+    // Not right now: it starts ffmpeg (80 MB to read from disk) up to three
+    // times, competing with the renderer that is loading at this very moment.
+    // An export that begins earlier simply runs the probe itself and waits.
+    setTimeout(() => { getH264Encoder(); }, ENCODER_WARMUP_MS).unref();
 
     // Reclaim transcription temp files abandoned by a crash or a hard stop
     // (an interrupted run leaves a wav of ~2MB per minute of video).

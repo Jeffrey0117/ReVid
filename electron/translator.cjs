@@ -9,18 +9,31 @@
 //            and an LLM will happily merge or drop them, so a plain array
 //            can't be trusted to line up. Missing keys fall back to source.
 const { net } = require('electron');
-const OpenCC = require('opencc-js');
 
 // Google returns a mix of Simplified and Traditional even with tl=zh-TW, so
 // every result is normalised to Traditional. Converting text that is ALREADY
 // Traditional corrupts it (看表演 → 看錶演), so convert only lines that are
 // unchanged by a Traditional→Simplified pass, i.e. lines with no
 // Traditional-only characters.
-const toSimplified = OpenCC.Converter({ from: 'tw', to: 'cn' });
-const toTraditional = OpenCC.Converter({ from: 'cn', to: 'twp' });
+//
+// Built on the first translation, not when this file is loaded: main.cjs
+// requires it at launch, and loading opencc-js plus building both converters
+// cost every start ~80 ms and ~60 MB for a feature most sessions never use.
+let converters = null;
+function getConverters() {
+    if (!converters) {
+        const OpenCC = require('opencc-js');
+        converters = {
+            toSimplified: OpenCC.Converter({ from: 'tw', to: 'cn' }),
+            toTraditional: OpenCC.Converter({ from: 'cn', to: 'twp' })
+        };
+    }
+    return converters;
+}
 
 function normalizeTraditional(text) {
     if (!text) return text;
+    const { toSimplified, toTraditional } = getConverters();
     return toSimplified(text) !== text ? text : toTraditional(text);
 }
 
@@ -195,4 +208,4 @@ async function translateLines(lines, { engine, apiKey, model, targetLang = 'zh-T
     }
 }
 
-module.exports = { translateLines, DEFAULT_GEMINI_MODEL };
+module.exports = { translateLines, DEFAULT_GEMINI_MODEL, normalizeTraditional };

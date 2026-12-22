@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { whenSdkReady } from '../utils/letMeUseSdk.js'
 
 // Shared LetMeUse login wall (ported from RePic). Provides the JWT used to upload to
 // the user's pokkit account. The SDK is loaded by the <script> in index.html as
@@ -40,18 +41,8 @@ export function useLetMeUse() {
 
   useEffect(() => {
     let unsubscribe
-    let attempts = 0
-    const maxAttempts = 50 // 5 seconds max
 
-    const tryInit = () => {
-      const sdk = window.letmeuse
-      if (!sdk || !sdk.ready) {
-        attempts++
-        if (attempts < maxAttempts) setTimeout(tryInit, 100)
-        else setIsLoading(false) // SDK failed to load — degrade to guest
-        return
-      }
-
+    const init = (sdk) => {
       setUser(sdk.user)
       setToken(sdk.getToken())
       persistAuth(sdk.user, sdk.getToken())
@@ -74,8 +65,17 @@ export function useLetMeUse() {
       })
     }
 
-    tryInit()
-    return () => { if (unsubscribe) unsubscribe() }
+    // The script is async, so it may land before or long after this runs.
+    const stopWaiting = whenSdkReady({
+      getSdk: () => window.letmeuse,
+      script: document.querySelector('script[src*="/letmeuse.js"]'),
+      onReady: init,
+      onGiveUp: () => setIsLoading(false) // not here after 5 s — show as guest meanwhile
+    })
+    return () => {
+      stopWaiting()
+      if (unsubscribe) unsubscribe()
+    }
   }, [])
 
   const login = useCallback(() => { window.letmeuse?.login() }, [])

@@ -59,6 +59,13 @@ npm run preview        # preview built dist/
 
 `npm test` runs the node:test files. There is no lint or typecheck script.
 
+Start-up speed: `npm run build && bash scripts/measure-startup-runs.sh 5` starts the real main process against the built renderer (own empty profile, port 3001 must be free) and prints time-to-window, first paint and memory per run plus the median. Measure before and after anything that touches launch.
+
+## Keeping launch fast
+- Nothing remote may sit ahead of the app's module script in `index.html` (`async`, never `defer`: deferred and module scripts run in document order).
+- Dialogs and tools opened on demand are loaded with `lazyDialog()` (`src/utils/lazyDialog.jsx`), not imported at the top of `App.jsx`. Heavy libraries used by one feature (`hls.js`, `@react-pdf/renderer`) are `import()`ed where they are used.
+- In `electron/`, a module that `main.cjs` requires at the top must not do work at load time (build tables, read big files, spawn). Do it on first use. `src/utils/startupWiring.test.mjs` checks these.
+
 ## Coding rules
 - Inline-style heavy; theme values come from `useTheme()` (`theme.bg`, `theme.accent`, …) rather than CSS classes.
 - All user-facing strings via `t()` from `useI18n()` — add keys for both `en` and `zh-TW`.
