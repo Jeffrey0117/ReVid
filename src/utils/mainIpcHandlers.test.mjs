@@ -18,6 +18,10 @@ const goldenPath = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixt
 const updating = process.env.REVID_UPDATE_GOLDEN === '1';
 const golden = fs.existsSync(goldenPath) ? JSON.parse(fs.readFileSync(goldenPath, 'utf8')) : {};
 const recorded = {};
+// The recorded answers are only rewritten by a run that got through every
+// test: a filtered or half-failed run would silently drop the rest of them.
+let sawEveryTest = false;
+let sceneBroke = false;
 
 const main = await loadMainProcess();
 const at = (...parts) => path.join(main.scratch, ...parts);
@@ -30,9 +34,12 @@ const SRT = '1\n00:00:01,000 --> 00:00:02,000\nHello there\n\n2\n00:00:03,000 --
 const ZH = '1\n00:00:01,000 --> 00:00:02,000\n你好\n\n2\n00:00:03,000 --> 00:00:04,500\n將軍\n';
 
 after(() => {
-    if (updating) {
+    if (updating && sawEveryTest && !sceneBroke) {
         fs.mkdirSync(path.dirname(goldenPath), { recursive: true });
         fs.writeFileSync(goldenPath, JSON.stringify(recorded, null, 2) + '\n');
+    } else if (updating) {
+        console.error('mainIpc.golden.json left as it was: not every test in this file ran to the end.');
+        process.exitCode = 1;
     }
     main.cleanup();
 });
@@ -45,7 +52,13 @@ async function scene(name, run) {
     main.state.dialogs.length = 0;
     main.state.partitions.length = 0;
     main.state.shell.length = 0;
-    const result = await run();
+    let result;
+    try {
+        result = await run();
+    } catch (e) {
+        sceneBroke = true;
+        throw e;
+    }
     const seen = { result };
     if (main.state.ffmpeg.length) seen.ffmpeg = [...main.state.ffmpeg];
     if (main.state.sent.length) seen.sent = [...main.state.sent];
@@ -415,4 +428,6 @@ test('the window messages have somewhere to go', async () => {
         main.emit('mini-player-send', { t: 13 });
         return true;
     });
+    // Keep this the last line of the last test in the file.
+    sawEveryTest = true;
 });
