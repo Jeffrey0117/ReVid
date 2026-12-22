@@ -13,7 +13,13 @@ Local-first desktop video viewer, editor, and "theater" for online courses. Sibl
 
 ```
 electron/
-  main.cjs       ← Main process: BrowserWindow, ffmpeg IPC handlers, mini-player, upload, .revid files
+  main.cjs       ← Main process: start-up, the window (state, mini-player, music mini-panel), file open; calls each ipc-*.cjs
+  ipc-*.cjs      ← IPC handlers, one module per area, each exporting register…({ getMainWindow }):
+                   file-pickers, video-tools (screenshots/gif/compress/audio/speed/concat/crop), batch-cut,
+                   transcription (whisper queue, subtitles, translate), study (dictionary, saves), clip-export
+                   (cut-ranges, reel), show-library, plugins, theater-media (sessions, thumbnails, download),
+                   revid-files, upload
+  encode-output.cjs        ← H264_ENCODE_ARGS per encoder; replaceOriginalFile() (safe swap of an encode over its source)
   ffmpeg-runner.cjs        ← runFfmpeg() job runner: per-op tracking, cancel-ffmpeg IPC backend, kill-all-on-quit
   theater-store.cjs        ← Atomic theater-data.json persistence (tmp→rename, .bak recovery, save chain)
   local-video-protocol.cjs ← local-video:// range-request protocol handler
@@ -71,6 +77,8 @@ Start-up speed: `npm run build && bash scripts/measure-startup-runs.sh 5` starts
 - All user-facing strings via `t()` from `useI18n()` — add keys for both `en` and `zh-TW`.
 - Native/filesystem/ffmpeg work belongs in `main.cjs` behind an `ipcMain.handle`, exposed through `preload.cjs`; never import node `fs`/`child_process` in renderer code.
 - IPC handlers return `{ success, ... }` / `{ success: false, error }` result objects.
+- A new IPC handler goes in the `electron/ipc-*.cjs` module for its area (new area → new module, registered from `setupIpcHandlers()`), not in `main.cjs`. Keep these modules directly in `electron/`: the source checks only scan that folder's top level. Handlers reach the window through `getMainWindow()`, never a saved reference.
+- `src/utils/mainIpcHandlers.test.mjs` loads the real `main.cjs` with a stand-in Electron and compares what each handler answers (and the ffmpeg commands it builds) with `src/utils/fixtures/mainIpc.golden.json`. A handler change that is meant: `REVID_UPDATE_GOLDEN=1 npm test`, then read the fixture diff.
 - Never `spawn('name')` by bare name — on Windows the current folder (the opened video's folder) is searched first. Use `findOnPath()` from `electron/safe-command.cjs`.
 - Anything a LAN device or web page can reach before a token check must answer with a status code, never throw (an exception there is uncaught in the main process).
 - Course URLs from files, sync or saved data are untrusted: http(s) only (`isSafeCourseUrl` in `src/utils/revidFile.js`).
