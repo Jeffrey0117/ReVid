@@ -72,8 +72,8 @@ page. One implementation behind all four shells, so they cannot drift apart.
 
 | Layer | Tech |
 |-------|------|
-| Shell | Electron 31 |
-| UI | React 19 + Vite 6 + Tailwind CSS v4 |
+| Shell | Electron 45 |
+| UI | React 19 + Vite 8 + Tailwind CSS v4 |
 | Player | Plyr |
 | Video processing | ffmpeg (via `ffmpeg-static`) |
 | Speech to text | whisper.cpp (CUDA or CPU) |
