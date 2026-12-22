@@ -3,7 +3,7 @@
 Local-first desktop video viewer, editor, and "theater" for online courses. Sibling of RePic (images).
 
 ## Stack
-- Electron 31 (shell) + React 19 + Vite 6
+- Electron 45 (shell) + React 19 + Vite 8
 - Tailwind CSS v4 (`@tailwindcss/vite`)
 - Plyr (video player), ffmpeg-static (all video processing via spawned ffmpeg)
 - No TypeScript — plain `.jsx` / `.cjs`. Tests: `npm test` (node:test, `src/**/*.test.mjs`).
