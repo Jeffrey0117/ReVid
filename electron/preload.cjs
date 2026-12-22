@@ -30,6 +30,17 @@ function cachedSubtitlePath(videoPath, suffix) {
     return path.join(USER_DATA_DIR, 'subtitle-cache', `${(h >>> 0).toString(36)}-${size}${suffix}`);
 }
 
+// Listens on a channel for exactly as long as one request is in flight, so a
+// progress event can never reach a caller whose request has already ended.
+async function whileListening(channel, handler, request) {
+    ipcRenderer.on(channel, handler);
+    try {
+        return await request();
+    } finally {
+        ipcRenderer.removeListener(channel, handler);
+    }
+}
+
 // 鴨鴨家族面板（family-kit）：清單 / 安裝 / 開啟 / 前往下載 / 下載進度
 contextBridge.exposeInMainWorld('familyKit', {
     list: (options) => ipcRenderer.invoke('family:list', options),
@@ -153,62 +164,32 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
     extractScreenshots: async (params, onProgress) => {
         const handler = (_event, pct) => onProgress(pct);
-        ipcRenderer.on('screenshot-progress', handler);
-        try {
-            return await ipcRenderer.invoke('extract-screenshots', params);
-        } finally {
-            ipcRenderer.removeListener('screenshot-progress', handler);
-        }
+        return whileListening('screenshot-progress', handler, () => ipcRenderer.invoke('extract-screenshots', params));
     },
 
     compressVideo: async (params, onProgress) => {
         const handler = (_event, pct) => onProgress(pct);
-        ipcRenderer.on('compress-progress', handler);
-        try {
-            return await ipcRenderer.invoke('compress-video', params);
-        } finally {
-            ipcRenderer.removeListener('compress-progress', handler);
-        }
+        return whileListening('compress-progress', handler, () => ipcRenderer.invoke('compress-video', params));
     },
 
     extractAudio: async (params, onProgress) => {
         const handler = (_event, pct) => onProgress(pct);
-        ipcRenderer.on('audio-progress', handler);
-        try {
-            return await ipcRenderer.invoke('extract-audio', params);
-        } finally {
-            ipcRenderer.removeListener('audio-progress', handler);
-        }
+        return whileListening('audio-progress', handler, () => ipcRenderer.invoke('extract-audio', params));
     },
 
     speedVideo: async (params, onProgress) => {
         const handler = (_event, pct) => onProgress(pct);
-        ipcRenderer.on('speed-progress', handler);
-        try {
-            return await ipcRenderer.invoke('speed-video', params);
-        } finally {
-            ipcRenderer.removeListener('speed-progress', handler);
-        }
+        return whileListening('speed-progress', handler, () => ipcRenderer.invoke('speed-video', params));
     },
 
     concatVideos: async (params, onProgress) => {
         const handler = (_event, pct) => onProgress(pct);
-        ipcRenderer.on('concat-progress', handler);
-        try {
-            return await ipcRenderer.invoke('concat-videos', params);
-        } finally {
-            ipcRenderer.removeListener('concat-progress', handler);
-        }
+        return whileListening('concat-progress', handler, () => ipcRenderer.invoke('concat-videos', params));
     },
 
     createGif: async (params, onProgress) => {
         const handler = (_event, pct) => onProgress(pct);
-        ipcRenderer.on('gif-progress', handler);
-        try {
-            return await ipcRenderer.invoke('create-gif', params);
-        } finally {
-            ipcRenderer.removeListener('gif-progress', handler);
-        }
+        return whileListening('gif-progress', handler, () => ipcRenderer.invoke('create-gif', params));
     },
 
     showSaveDialog: async (defaultPath) => {
@@ -220,23 +201,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
         // never interleaves with BatchCropDialog's (both use this handler).
         const channel = params.opId === 'editor-export' ? 'editor-export-progress' : 'crop-progress';
         const handler = (_event, pct) => onProgress(pct);
-        ipcRenderer.on(channel, handler);
-        try {
-            return await ipcRenderer.invoke('crop-video', params);
-        } finally {
-            ipcRenderer.removeListener(channel, handler);
-        }
+        return whileListening(channel, handler, () => ipcRenderer.invoke('crop-video', params));
     },
 
     // Batch cut: scan a set of videos for the position of a template segment.
     findSegmentMatches: async (params, onProgress) => {
         const handler = (_event, payload) => onProgress(payload);
-        ipcRenderer.on('segment-scan-progress', handler);
-        try {
-            return await ipcRenderer.invoke('find-segment-matches', params);
-        } finally {
-            ipcRenderer.removeListener('segment-scan-progress', handler);
-        }
+        return whileListening('segment-scan-progress', handler, () => ipcRenderer.invoke('find-segment-matches', params));
     },
 
     // Batch cut: trim each file to [0, cutAt). onFileEvent gets structured
@@ -260,12 +231,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
     whisperSetup: async (params, onProgress) => {
         const handler = (_event, p) => onProgress(p);
-        ipcRenderer.on('whisper-setup-progress', handler);
-        try {
-            return await ipcRenderer.invoke('whisper-setup', params);
-        } finally {
-            ipcRenderer.removeListener('whisper-setup-progress', handler);
-        }
+        return whileListening('whisper-setup-progress', handler, () => ipcRenderer.invoke('whisper-setup', params));
     },
 
     // Background-transcribe the whole folder; progress via onQueueEvent.
@@ -278,12 +244,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
         const handler = (_event, payload) => {
             if (payload.videoPath === videoPath) onEvent?.(payload);
         };
-        ipcRenderer.on('whisper-event', handler);
-        try {
-            return await ipcRenderer.invoke('retranscribe-video', { videoPath });
-        } finally {
-            ipcRenderer.removeListener('whisper-event', handler);
-        }
+        return whileListening('whisper-event', handler, () => ipcRenderer.invoke('retranscribe-video', { videoPath }));
     },
 
     onTranscriptionQueue: (callback) => {
@@ -296,12 +257,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
         const handler = (_event, payload) => {
             if (payload.videoPath === videoPath) onEvent(payload);
         };
-        ipcRenderer.on('whisper-event', handler);
-        try {
-            return await ipcRenderer.invoke('transcribe-video', { videoPath });
-        } finally {
-            ipcRenderer.removeListener('whisper-event', handler);
-        }
+        return whileListening('whisper-event', handler, () => ipcRenderer.invoke('transcribe-video', { videoPath }));
     },
 
     // Subtitles come from the folder's .revid library, falling back to any
@@ -349,12 +305,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
         const handler = (_event, p) => {
             if (p.videoPath === params.videoPath) onProgress(p.pct);
         };
-        ipcRenderer.on('translate-progress', handler);
-        try {
-            return await ipcRenderer.invoke('translate-subtitles', params);
-        } finally {
-            ipcRenderer.removeListener('translate-progress', handler);
-        }
+        return whileListening('translate-progress', handler, () => ipcRenderer.invoke('translate-subtitles', params));
     },
 
     // --- Watch on another device ---
@@ -374,22 +325,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
     saveTextFile: (data, defaultName) => ipcRenderer.invoke('save-text-file', { data, defaultName }),
     cutRanges: async (params, onProgress) => {
         const handler = (_event, pct) => onProgress?.(pct);
-        ipcRenderer.on('cut-ranges-progress', handler);
-        try {
-            return await ipcRenderer.invoke('cut-ranges', params);
-        } finally {
-            ipcRenderer.removeListener('cut-ranges-progress', handler);
-        }
+        return whileListening('cut-ranges-progress', handler, () => ipcRenderer.invoke('cut-ranges', params));
     },
 
     renderReel: async (params, onProgress) => {
         const handler = (_event, p) => onProgress?.(p);
-        ipcRenderer.on('render-reel-progress', handler);
-        try {
-            return await ipcRenderer.invoke('render-reel', params);
-        } finally {
-            ipcRenderer.removeListener('render-reel-progress', handler);
-        }
+        return whileListening('render-reel-progress', handler, () => ipcRenderer.invoke('render-reel', params));
     },
     reelRendererStatus: () => ipcRenderer.invoke('reel-renderer-status'),
     searchSubtitles: (params) => ipcRenderer.invoke('search-subtitles', params),
@@ -582,12 +523,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
         const handler = (_event, data) => {
             if (data.filePath === filePath) onProgress(data.pct);
         };
-        ipcRenderer.on('upload-progress', handler);
-        try {
-            return await ipcRenderer.invoke('upload-video-file', { filePath, config });
-        } finally {
-            ipcRenderer.removeListener('upload-progress', handler);
-        }
+        return whileListening('upload-progress', handler, () => ipcRenderer.invoke('upload-video-file', { filePath, config }));
     },
 
     // Upload to the user's pokkit account (login-gated via LetMeUse Bearer token).
@@ -595,12 +531,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
         const handler = (_event, data) => {
             if (data.filePath === filePath && onProgress) onProgress(data.pct);
         };
-        ipcRenderer.on('upload-progress', handler);
-        try {
-            return await ipcRenderer.invoke('upload-to-pokkit', { filePath, token });
-        } finally {
-            ipcRenderer.removeListener('upload-progress', handler);
-        }
+        return whileListening('upload-progress', handler, () => ipcRenderer.invoke('upload-to-pokkit', { filePath, token }));
     },
 
     selectVideoForUpload: async () => {
