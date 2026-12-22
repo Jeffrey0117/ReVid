@@ -51,7 +51,7 @@ docs/FEATURE-PLAN.md
 - **Theater mode** — Adds online course URLs (YouTube via `YouTubePlayer`, others via `CourseWebview` embedded webview). Tracks playback progress (saved every 3s), folders, thumbnails, persistent per-platform sessions. Data persisted to disk via `load/save-theater-data`.
 - **.revid files** — JSON export/import format for courses/collections; validated by `utils/revidFile.js`; supports OS file-association open (`onOpenRevidFile`).
 - **Mini player** — Separate frameless always-on-top `BrowserWindow`, time-synced via IPC.
-- **i18n + theme** — `i18n.jsx` (en / zh-TW) and `theme.jsx` (dark/light) React context providers; `t()` for all strings.
+- **i18n + theme** — `i18n.jsx` (provider; texts in `src/i18n/en.js` and `zh-TW.js`) and `theme.jsx` (dark/light) React context providers; `t()` for all strings.
 
 ## Commands
 
@@ -74,7 +74,7 @@ Start-up speed: `npm run build && bash scripts/measure-startup-runs.sh 5` starts
 
 ## Coding rules
 - Inline-style heavy; theme values come from `useTheme()` (`theme.bg`, `theme.accent`, …) rather than CSS classes.
-- All user-facing strings via `t()` from `useI18n()` — add keys for both `en` and `zh-TW`.
+- All user-facing strings via `t()` from `useI18n()` — add each key to both `src/i18n/en.js` and `src/i18n/zh-TW.js` (a test fails when one is missing).
 - Native/filesystem/ffmpeg work belongs in `main.cjs` behind an `ipcMain.handle`, exposed through `preload.cjs`; never import node `fs`/`child_process` in renderer code.
 - IPC handlers return `{ success, ... }` / `{ success: false, error }` result objects.
 - A new IPC handler goes in the `electron/ipc-*.cjs` module for its area (new area → new module, registered from `setupIpcHandlers()`), not in `main.cjs`. Keep these modules directly in `electron/`: the source checks only scan that folder's top level. Handlers reach the window through `getMainWindow()`, never a saved reference.
