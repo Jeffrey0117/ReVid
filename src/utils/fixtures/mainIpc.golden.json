@@ -1,0 +1,2790 @@
+{
+  "channels": {
+    "result": {
+      "handle": [
+        "ask-episodes",
+        "batch-cut-videos",
+        "cancel-ffmpeg",
+        "clear-session",
+        "clear-transcription-queue",
+        "compress-video",
+        "concat-videos",
+        "create-gif",
+        "create-persistent-session",
+        "crop-video",
+        "cut-ranges",
+        "dict-lookup",
+        "dict-mark-difficult",
+        "dict-word-bank",
+        "download-video",
+        "ensure-library",
+        "export-srt",
+        "export-theater-data",
+        "extract-audio",
+        "extract-screenshots",
+        "fetch-thumbnail",
+        "fetch-youtube-title",
+        "find-segment-matches",
+        "get-always-on-top",
+        "get-auto-next",
+        "get-file-stats",
+        "get-folder-follow",
+        "grab-rotate",
+        "grab-status",
+        "import-episode-guide",
+        "import-show",
+        "import-theater-data",
+        "install-update",
+        "lan-rotate",
+        "lan-start",
+        "lan-status",
+        "lan-stop",
+        "library-guides",
+        "load-sync-state",
+        "load-theater-data",
+        "mark-folder-cut",
+        "mini-player-close",
+        "mini-player-open",
+        "mini-player-set-opacity",
+        "open-path",
+        "open-video",
+        "plugin-install",
+        "plugin-set-enabled",
+        "plugin-uninstall",
+        "plugins-list",
+        "plugins-open-folder",
+        "queue-folder-transcriptions",
+        "read-chapters",
+        "read-revid-file",
+        "read-subtitles",
+        "reel-renderer-status",
+        "render-reel",
+        "retranscribe-video",
+        "save-pdf",
+        "save-revid-file-dialog",
+        "save-subtitles",
+        "save-sync-state",
+        "save-text-file",
+        "save-theater-data",
+        "search-subtitles",
+        "select-directory",
+        "select-output-directory",
+        "select-revid-file",
+        "select-video-for-upload",
+        "set-always-on-top",
+        "set-auto-next",
+        "set-folder-follow",
+        "set-music-mini",
+        "show-save-dialog",
+        "show-seasons",
+        "speed-video",
+        "sync-request",
+        "transcribe-video",
+        "translate-subtitles",
+        "update-status",
+        "upload-to-pokkit",
+        "upload-video-file",
+        "whisper-setup",
+        "whisper-status",
+        "write-revid-file",
+        "write-revid-files-batch"
+      ],
+      "on": [
+        "mini-player-send",
+        "mini-player-time-sync",
+        "renderer-ready",
+        "start-drag",
+        "window-close",
+        "window-maximize",
+        "window-minimize"
+      ],
+      "twice": []
+    }
+  },
+  "deferred": {
+    "result": [
+      "timeout 2000",
+      "timeout 5000",
+      "timeout 8000",
+      "timeout 8000"
+    ]
+  },
+  "screenshots jpg": {
+    "result": {
+      "success": true,
+      "count": 1
+    },
+    "ffmpeg": [
+      {
+        "op": "extract-screenshots",
+        "args": [
+          "-y",
+          "-i",
+          "<TMP>/tools/it's a clip.mp4",
+          "-vf",
+          "fps=1/5",
+          "-q:v",
+          "2",
+          "-progress",
+          "pipe:1",
+          "<TMP>/tools/out/it's a clip_%04d.jpg"
+        ],
+        "progressChannel": "screenshot-progress",
+        "totalUs": 60000000
+      }
+    ]
+  },
+  "screenshots png, no duration, ffmpeg fails": {
+    "result": {
+      "success": false,
+      "error": "ffmpeg exited with code 1: disk full",
+      "count": 0
+    },
+    "ffmpeg": [
+      {
+        "op": "extract-screenshots",
+        "args": [
+          "-y",
+          "-i",
+          "<TMP>/tools/it's a clip.mp4",
+          "-vf",
+          "fps=1/2",
+          "-compression_level",
+          "3",
+          "-progress",
+          "pipe:1",
+          "<TMP>/tools/out/it's a clip_%04d.png"
+        ],
+        "progressChannel": "screenshot-progress",
+        "totalUs": 1000000
+      }
+    ]
+  },
+  "gif": {
+    "result": {
+      "success": true,
+      "fileSize": 7
+    },
+    "ffmpeg": [
+      {
+        "op": "create-gif",
+        "args": [
+          "-y",
+          "-ss",
+          "1.5",
+          "-t",
+          "4",
+          "-i",
+          "<TMP>/tools/it's a clip.mp4",
+          "-vf",
+          "fps=12,scale=480:-1:flags=lanczos,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse",
+          "-loop",
+          "0",
+          "-progress",
+          "pipe:1",
+          "<TMP>/tools/out/a.gif"
+        ],
+        "progressChannel": "gif-progress",
+        "totalUs": 4000000
+      }
+    ]
+  },
+  "compress with resolution": {
+    "result": {
+      "success": true,
+      "fileSize": 0
+    },
+    "ffmpeg": [
+      {
+        "op": "compress-video",
+        "args": [
+          "-y",
+          "-i",
+          "<TMP>/tools/it's a clip.mp4",
+          "-vf",
+          "scale=1280:-2",
+          "-c:v",
+          "libx264",
+          "-crf",
+          "28",
+          "-preset",
+          "medium",
+          "-pix_fmt",
+          "yuv420p",
+          "-c:a",
+          "aac",
+          "-b:a",
+          "128k",
+          "-progress",
+          "pipe:1",
+          "<TMP>/tools/out/c.mp4"
+        ],
+        "progressChannel": "compress-progress",
+        "totalUs": 90000000
+      }
+    ]
+  },
+  "compress original size": {
+    "result": {
+      "success": true,
+      "fileSize": 0
+    },
+    "ffmpeg": [
+      {
+        "op": "compress-video",
+        "args": [
+          "-y",
+          "-i",
+          "<TMP>/tools/it's a clip.mp4",
+          "-c:v",
+          "libx264",
+          "-crf",
+          "23",
+          "-preset",
+          "medium",
+          "-pix_fmt",
+          "yuv420p",
+          "-c:a",
+          "aac",
+          "-b:a",
+          "128k",
+          "-progress",
+          "pipe:1",
+          "<TMP>/tools/out/c.mp4"
+        ],
+        "progressChannel": "compress-progress",
+        "totalUs": 1000000
+      }
+    ]
+  },
+  "audio mp3": {
+    "result": {
+      "success": true,
+      "fileSize": 0
+    },
+    "ffmpeg": [
+      {
+        "op": "extract-audio",
+        "args": [
+          "-y",
+          "-i",
+          "<TMP>/tools/it's a clip.mp4",
+          "-vn",
+          "-c:a",
+          "libmp3lame",
+          "-q:a",
+          "2",
+          "-progress",
+          "pipe:1",
+          "<TMP>/tools/out/a.mp3"
+        ],
+        "progressChannel": "audio-progress",
+        "totalUs": 30000000
+      }
+    ]
+  },
+  "audio aac": {
+    "result": {
+      "success": true,
+      "fileSize": 0
+    },
+    "ffmpeg": [
+      {
+        "op": "extract-audio",
+        "args": [
+          "-y",
+          "-i",
+          "<TMP>/tools/it's a clip.mp4",
+          "-vn",
+          "-c:a",
+          "aac",
+          "-b:a",
+          "192k",
+          "-progress",
+          "pipe:1",
+          "<TMP>/tools/out/a.aac"
+        ],
+        "progressChannel": "audio-progress",
+        "totalUs": 30000000
+      }
+    ]
+  },
+  "audio m4a": {
+    "result": {
+      "success": true,
+      "fileSize": 0
+    },
+    "ffmpeg": [
+      {
+        "op": "extract-audio",
+        "args": [
+          "-y",
+          "-i",
+          "<TMP>/tools/it's a clip.mp4",
+          "-vn",
+          "-c:a",
+          "copy",
+          "-progress",
+          "pipe:1",
+          "<TMP>/tools/out/a.m4a"
+        ],
+        "progressChannel": "audio-progress",
+        "totalUs": 30000000
+      }
+    ]
+  },
+  "speed": {
+    "result": {
+      "success": true,
+      "fileSize": 0
+    },
+    "ffmpeg": [
+      {
+        "op": "speed-video",
+        "args": [
+          "-y",
+          "-i",
+          "<TMP>/tools/it's a clip.mp4",
+          "-filter:v",
+          "setpts=0.6667*PTS",
+          "-filter:a",
+          "atempo=1.5",
+          "-c:v",
+          "libx264",
+          "-crf",
+          "18",
+          "-preset",
+          "fast",
+          "-pix_fmt",
+          "yuv420p",
+          "-progress",
+          "pipe:1",
+          "<TMP>/tools/out/s.mp4"
+        ],
+        "progressChannel": "speed-progress",
+        "totalUs": 40000000
+      }
+    ]
+  },
+  "speed cancelled": {
+    "result": {
+      "success": false,
+      "cancelled": true,
+      "error": "Cancelled"
+    },
+    "ffmpeg": [
+      {
+        "op": "speed-video",
+        "args": [
+          "-y",
+          "-i",
+          "<TMP>/tools/it's a clip.mp4",
+          "-filter:v",
+          "setpts=0.5000*PTS",
+          "-filter:a",
+          "atempo=2",
+          "-c:v",
+          "libx264",
+          "-crf",
+          "18",
+          "-preset",
+          "fast",
+          "-pix_fmt",
+          "yuv420p",
+          "-progress",
+          "pipe:1",
+          "<TMP>/tools/out/s.mp4"
+        ],
+        "progressChannel": "speed-progress",
+        "totalUs": 30000000
+      }
+    ]
+  },
+  "concat": {
+    "result": {
+      "success": true,
+      "fileSize": 0
+    },
+    "ffmpeg": [
+      {
+        "op": "concat-videos",
+        "args": [
+          "-y",
+          "-f",
+          "concat",
+          "-safe",
+          "0",
+          "-i",
+          "<TMP>/temp/revid-concat-<T>.txt",
+          "-c",
+          "copy",
+          "-progress",
+          "pipe:1",
+          "<TMP>/tools/out/joined.mp4"
+        ],
+        "progressChannel": "concat-progress",
+        "totalUs": 120000000,
+        "listed": "file '<TMP>/tools/it'/''s a clip.mp4'\nfile '<TMP>/tools/b.mp4'"
+      }
+    ]
+  },
+  "cancel": {
+    "result": {
+      "success": true,
+      "cancelled": 0
+    }
+  },
+  "crop + trim": {
+    "result": {
+      "success": true
+    },
+    "ffmpeg": [
+      {
+        "op": "crop-video",
+        "args": [
+          "-y",
+          "-ss",
+          "3",
+          "-i",
+          "<TMP>/crop/in.mp4",
+          "-t",
+          "6.5",
+          "-vf",
+          "crop=640:360:10:20",
+          "-c:v",
+          "libx264",
+          "-crf",
+          "18",
+          "-preset",
+          "veryfast",
+          "-pix_fmt",
+          "yuv420p",
+          "-c:a",
+          "copy",
+          "-movflags",
+          "+faststart",
+          "-progress",
+          "pipe:1",
+          "<TMP>/crop/out.mp4"
+        ],
+        "progressChannel": "crop-progress",
+        "totalUs": 6500000
+      }
+    ]
+  },
+  "trim only, fast copy": {
+    "result": {
+      "success": true
+    },
+    "ffmpeg": [
+      {
+        "op": "crop-video",
+        "args": [
+          "-y",
+          "-ss",
+          "3",
+          "-i",
+          "<TMP>/crop/in.mp4",
+          "-t",
+          "6.5",
+          "-c",
+          "copy",
+          "-avoid_negative_ts",
+          "make_zero",
+          "-movflags",
+          "+faststart",
+          "-progress",
+          "pipe:1",
+          "<TMP>/crop/out.mp4"
+        ],
+        "progressChannel": "crop-progress",
+        "totalUs": 6500000
+      }
+    ]
+  },
+  "fast copy is ignored when cropping": {
+    "result": {
+      "success": true
+    },
+    "ffmpeg": [
+      {
+        "op": "crop-video",
+        "args": [
+          "-y",
+          "-i",
+          "<TMP>/crop/in.mp4",
+          "-vf",
+          "crop=640:360:10:20",
+          "-c:v",
+          "libx264",
+          "-crf",
+          "18",
+          "-preset",
+          "veryfast",
+          "-pix_fmt",
+          "yuv420p",
+          "-c:a",
+          "copy",
+          "-movflags",
+          "+faststart",
+          "-progress",
+          "pipe:1",
+          "<TMP>/crop/out.mp4"
+        ],
+        "progressChannel": "crop-progress",
+        "totalUs": 50000000
+      }
+    ]
+  },
+  "editor export has its own channel": {
+    "result": {
+      "success": true
+    },
+    "ffmpeg": [
+      {
+        "op": "editor-export",
+        "args": [
+          "-y",
+          "-i",
+          "<TMP>/crop/in.mp4",
+          "-vf",
+          "crop=trunc(iw/2)*2:trunc(ih/2)*2",
+          "-c:v",
+          "libx264",
+          "-crf",
+          "18",
+          "-preset",
+          "veryfast",
+          "-pix_fmt",
+          "yuv420p",
+          "-c:a",
+          "copy",
+          "-movflags",
+          "+faststart",
+          "-progress",
+          "pipe:1",
+          "<TMP>/crop/out.mp4"
+        ],
+        "progressChannel": "editor-export-progress",
+        "totalUs": 20000000
+      }
+    ]
+  },
+  "same file": {
+    "result": {
+      "success": false,
+      "error": "Output file must differ from the source video"
+    }
+  },
+  "bad numbers": {
+    "result": {
+      "success": false,
+      "error": "Invalid crop/trim values"
+    }
+  },
+  "fast copy fails, re-encodes once": {
+    "result": {
+      "success": true
+    },
+    "ffmpeg": [
+      {
+        "op": "crop-video",
+        "args": [
+          "-y",
+          "-ss",
+          "3",
+          "-i",
+          "<TMP>/crop/in.mp4",
+          "-t",
+          "6.5",
+          "-c",
+          "copy",
+          "-avoid_negative_ts",
+          "make_zero",
+          "-movflags",
+          "+faststart",
+          "-progress",
+          "pipe:1",
+          "<TMP>/crop/out.mp4"
+        ],
+        "progressChannel": "crop-progress",
+        "totalUs": 6500000
+      },
+      {
+        "op": "crop-video",
+        "args": [
+          "-y",
+          "-ss",
+          "3",
+          "-i",
+          "<TMP>/crop/in.mp4",
+          "-t",
+          "6.5",
+          "-vf",
+          "crop=trunc(iw/2)*2:trunc(ih/2)*2",
+          "-c:v",
+          "libx264",
+          "-crf",
+          "18",
+          "-preset",
+          "veryfast",
+          "-pix_fmt",
+          "yuv420p",
+          "-c:a",
+          "aac",
+          "-b:a",
+          "192k",
+          "-movflags",
+          "+faststart",
+          "-progress",
+          "pipe:1",
+          "<TMP>/crop/out.mp4"
+        ],
+        "progressChannel": "crop-progress",
+        "totalUs": 6500000
+      }
+    ],
+    "sent": [
+      {
+        "channel": "crop-progress",
+        "payload": 0
+      }
+    ]
+  },
+  "hardware encoder fails, software takes over": {
+    "result": {
+      "success": true
+    },
+    "ffmpeg": [
+      {
+        "op": "crop-video",
+        "args": [
+          "-y",
+          "-i",
+          "<TMP>/crop/in.mp4",
+          "-vf",
+          "crop=640:360:10:20",
+          "-c:v",
+          "h264_nvenc",
+          "-rc",
+          "vbr",
+          "-cq",
+          "19",
+          "-b:v",
+          "0",
+          "-preset",
+          "p4",
+          "-pix_fmt",
+          "yuv420p",
+          "-c:a",
+          "copy",
+          "-movflags",
+          "+faststart",
+          "-progress",
+          "pipe:1",
+          "<TMP>/crop/out.mp4"
+        ],
+        "progressChannel": "crop-progress",
+        "totalUs": 40000000
+      },
+      {
+        "op": "crop-video",
+        "args": [
+          "-y",
+          "-i",
+          "<TMP>/crop/in.mp4",
+          "-vf",
+          "crop=640:360:10:20",
+          "-c:v",
+          "libx264",
+          "-crf",
+          "18",
+          "-preset",
+          "veryfast",
+          "-pix_fmt",
+          "yuv420p",
+          "-c:a",
+          "aac",
+          "-b:a",
+          "192k",
+          "-movflags",
+          "+faststart",
+          "-progress",
+          "pipe:1",
+          "<TMP>/crop/out.mp4"
+        ],
+        "progressChannel": "crop-progress",
+        "totalUs": 40000000
+      }
+    ],
+    "sent": [
+      {
+        "channel": "crop-progress",
+        "payload": 0
+      }
+    ]
+  },
+  "software fails: no second try, partial output removed": {
+    "result": {
+      "result": {
+        "success": false,
+        "error": "ffmpeg exited with code 1: width not divisible by 2"
+      },
+      "outputLeft": false
+    },
+    "ffmpeg": [
+      {
+        "op": "crop-video",
+        "args": [
+          "-y",
+          "-i",
+          "<TMP>/crop/in.mp4",
+          "-vf",
+          "crop=640:360:10:20",
+          "-c:v",
+          "libx264",
+          "-crf",
+          "18",
+          "-preset",
+          "veryfast",
+          "-pix_fmt",
+          "yuv420p",
+          "-c:a",
+          "copy",
+          "-movflags",
+          "+faststart",
+          "-progress",
+          "pipe:1",
+          "<TMP>/crop/out.mp4"
+        ],
+        "progressChannel": "crop-progress",
+        "totalUs": 40000000
+      }
+    ]
+  },
+  "replace original: mp4 is swapped in place": {
+    "result": {
+      "result": {
+        "success": true,
+        "newPath": "<TMP>/swap/a.mp4"
+      },
+      "files": [
+        "a.mp4"
+      ],
+      "size": 2048
+    },
+    "ffmpeg": [
+      {
+        "op": "crop-video",
+        "args": [
+          "-y",
+          "-ss",
+          "3",
+          "-i",
+          "<TMP>/swap/a.mp4",
+          "-t",
+          "6.5",
+          "-vf",
+          "crop=trunc(iw/2)*2:trunc(ih/2)*2",
+          "-c:v",
+          "libx264",
+          "-crf",
+          "18",
+          "-preset",
+          "veryfast",
+          "-pix_fmt",
+          "yuv420p",
+          "-c:a",
+          "copy",
+          "-movflags",
+          "+faststart",
+          "-progress",
+          "pipe:1",
+          "<TMP>/swap/a.revid-tmp.mp4"
+        ],
+        "progressChannel": "crop-progress",
+        "totalUs": 6500000
+      }
+    ]
+  },
+  "replace original: another container becomes .mp4": {
+    "result": {
+      "result": {
+        "success": true,
+        "newPath": "<TMP>/swap2/b.mp4"
+      },
+      "files": [
+        "b.mp4"
+      ]
+    },
+    "ffmpeg": [
+      {
+        "op": "crop-video",
+        "args": [
+          "-y",
+          "-ss",
+          "3",
+          "-i",
+          "<TMP>/swap2/b.mkv",
+          "-t",
+          "6.5",
+          "-vf",
+          "crop=trunc(iw/2)*2:trunc(ih/2)*2",
+          "-c:v",
+          "libx264",
+          "-crf",
+          "18",
+          "-preset",
+          "veryfast",
+          "-pix_fmt",
+          "yuv420p",
+          "-c:a",
+          "copy",
+          "-movflags",
+          "+faststart",
+          "-progress",
+          "pipe:1",
+          "<TMP>/swap2/b.revid-tmp.mp4"
+        ],
+        "progressChannel": "crop-progress",
+        "totalUs": 6500000
+      }
+    ]
+  },
+  "replace original: an empty encode leaves the original": {
+    "result": {
+      "result": {
+        "success": false,
+        "error": "Encoded file is empty — original left untouched"
+      },
+      "files": [
+        "c.mp4"
+      ]
+    },
+    "ffmpeg": [
+      {
+        "op": "crop-video",
+        "args": [
+          "-y",
+          "-ss",
+          "3",
+          "-i",
+          "<TMP>/swap3/c.mp4",
+          "-t",
+          "6.5",
+          "-vf",
+          "crop=trunc(iw/2)*2:trunc(ih/2)*2",
+          "-c:v",
+          "libx264",
+          "-crf",
+          "18",
+          "-preset",
+          "veryfast",
+          "-pix_fmt",
+          "yuv420p",
+          "-c:a",
+          "copy",
+          "-movflags",
+          "+faststart",
+          "-progress",
+          "pipe:1",
+          "<TMP>/swap3/c.revid-tmp.mp4"
+        ],
+        "progressChannel": "crop-progress",
+        "totalUs": 6500000
+      }
+    ]
+  },
+  "replace original: will not overwrite a .mp4 already there": {
+    "result": {
+      "result": {
+        "success": false,
+        "error": "d.mp4 already exists"
+      },
+      "files": [
+        "d.mkv",
+        "d.mp4"
+      ]
+    },
+    "ffmpeg": [
+      {
+        "op": "crop-video",
+        "args": [
+          "-y",
+          "-ss",
+          "3",
+          "-i",
+          "<TMP>/swap4/d.mkv",
+          "-t",
+          "6.5",
+          "-vf",
+          "crop=trunc(iw/2)*2:trunc(ih/2)*2",
+          "-c:v",
+          "libx264",
+          "-crf",
+          "18",
+          "-preset",
+          "veryfast",
+          "-pix_fmt",
+          "yuv420p",
+          "-c:a",
+          "copy",
+          "-movflags",
+          "+faststart",
+          "-progress",
+          "pipe:1",
+          "<TMP>/swap4/d.revid-tmp.mp4"
+        ],
+        "progressChannel": "crop-progress",
+        "totalUs": 6500000
+      }
+    ]
+  },
+  "batch cut: no jobs": {
+    "result": {
+      "success": false,
+      "error": "No cut jobs"
+    }
+  },
+  "batch cut: copies beside the originals": {
+    "result": {
+      "success": true,
+      "results": [
+        {
+          "path": "<TMP>/cut/S01/Show.S01E01.mkv",
+          "success": true,
+          "outputPath": "<TMP>/cut/S01/Show.S01E01-cut.mp4"
+        },
+        {
+          "path": "<TMP>/cut/S01/Show.S01E02.mp4",
+          "success": false,
+          "error": "Invalid cut point"
+        },
+        {
+          "path": "<TMP>/cut/S01/Show.S01E02.mp4",
+          "success": true,
+          "outputPath": "<TMP>/cut/S01/Show.S01E02-cut-2.mp4"
+        }
+      ]
+    },
+    "ffmpeg": [
+      {
+        "op": "batch-cut",
+        "args": [
+          "-y",
+          "-i",
+          "<TMP>/cut/S01/Show.S01E01.mkv",
+          "-t",
+          "1200.5",
+          "-c",
+          "copy",
+          "-avoid_negative_ts",
+          "make_zero",
+          "-movflags",
+          "+faststart",
+          "-progress",
+          "pipe:1",
+          "<TMP>/cut/S01/Show.S01E01-cut.mp4"
+        ],
+        "progressChannel": "batch-cut-progress-pct",
+        "totalUs": 1200500000
+      },
+      {
+        "op": "batch-cut",
+        "args": [
+          "-y",
+          "-i",
+          "<TMP>/cut/S01/Show.S01E02.mp4",
+          "-t",
+          "900",
+          "-c",
+          "copy",
+          "-avoid_negative_ts",
+          "make_zero",
+          "-movflags",
+          "+faststart",
+          "-progress",
+          "pipe:1",
+          "<TMP>/cut/S01/Show.S01E02-cut-2.mp4"
+        ],
+        "progressChannel": "batch-cut-progress-pct",
+        "totalUs": 900000000
+      }
+    ],
+    "sent": [
+      {
+        "channel": "batch-cut-progress",
+        "payload": {
+          "index": 0,
+          "path": "<TMP>/cut/S01/Show.S01E01.mkv",
+          "phase": "start"
+        }
+      },
+      {
+        "channel": "batch-cut-progress",
+        "payload": {
+          "index": 0,
+          "path": "<TMP>/cut/S01/Show.S01E01.mkv",
+          "phase": "done",
+          "result": {
+            "path": "<TMP>/cut/S01/Show.S01E01.mkv",
+            "success": true,
+            "outputPath": "<TMP>/cut/S01/Show.S01E01-cut.mp4"
+          }
+        }
+      },
+      {
+        "channel": "batch-cut-progress",
+        "payload": {
+          "index": 1,
+          "path": "<TMP>/cut/S01/Show.S01E02.mp4",
+          "phase": "done",
+          "result": {
+            "path": "<TMP>/cut/S01/Show.S01E02.mp4",
+            "success": false,
+            "error": "Invalid cut point"
+          }
+        }
+      },
+      {
+        "channel": "batch-cut-progress",
+        "payload": {
+          "index": 2,
+          "path": "<TMP>/cut/S01/Show.S01E02.mp4",
+          "phase": "start"
+        }
+      },
+      {
+        "channel": "batch-cut-progress",
+        "payload": {
+          "index": 2,
+          "path": "<TMP>/cut/S01/Show.S01E02.mp4",
+          "phase": "done",
+          "result": {
+            "path": "<TMP>/cut/S01/Show.S01E02.mp4",
+            "success": true,
+            "outputPath": "<TMP>/cut/S01/Show.S01E02-cut-2.mp4"
+          }
+        }
+      }
+    ]
+  },
+  "batch cut: re-encode, copy fails then cancel": {
+    "result": {
+      "success": false,
+      "cancelled": true,
+      "results": [
+        {
+          "path": "<TMP>/cut/S01/Show.S01E01.mkv",
+          "success": false,
+          "error": "Cancelled",
+          "cancelled": true
+        }
+      ],
+      "error": "Cancelled"
+    },
+    "ffmpeg": [
+      {
+        "op": "batch-cut",
+        "args": [
+          "-y",
+          "-i",
+          "<TMP>/cut/S01/Show.S01E01.mkv",
+          "-t",
+          "60",
+          "-vf",
+          "crop=trunc(iw/2)*2:trunc(ih/2)*2",
+          "-c:v",
+          "h264_qsv",
+          "-global_quality",
+          "19",
+          "-pix_fmt",
+          "nv12",
+          "-c:a",
+          "copy",
+          "-movflags",
+          "+faststart",
+          "-progress",
+          "pipe:1",
+          "<TMP>/cut/S01/Show.S01E01-cut.mp4"
+        ],
+        "progressChannel": "batch-cut-progress-pct",
+        "totalUs": 60000000
+      },
+      {
+        "op": "batch-cut",
+        "args": [
+          "-y",
+          "-i",
+          "<TMP>/cut/S01/Show.S01E01.mkv",
+          "-t",
+          "60",
+          "-vf",
+          "crop=trunc(iw/2)*2:trunc(ih/2)*2",
+          "-c:v",
+          "libx264",
+          "-crf",
+          "18",
+          "-preset",
+          "veryfast",
+          "-pix_fmt",
+          "yuv420p",
+          "-c:a",
+          "aac",
+          "-b:a",
+          "192k",
+          "-movflags",
+          "+faststart",
+          "-progress",
+          "pipe:1",
+          "<TMP>/cut/S01/Show.S01E01-cut.mp4"
+        ],
+        "progressChannel": "batch-cut-progress-pct",
+        "totalUs": 60000000
+      }
+    ],
+    "sent": [
+      {
+        "channel": "batch-cut-progress",
+        "payload": {
+          "index": 0,
+          "path": "<TMP>/cut/S01/Show.S01E01.mkv",
+          "phase": "start"
+        }
+      }
+    ]
+  },
+  "batch cut: replace originals": {
+    "result": {
+      "result": {
+        "success": true,
+        "results": [
+          {
+            "path": "<TMP>/cut/S02/Show.S02E01.mp4",
+            "success": true,
+            "newPath": "<TMP>/cut/S02/Show.S02E01.mp4"
+          }
+        ]
+      },
+      "files": [
+        "Show.S02E01.mp4"
+      ]
+    },
+    "ffmpeg": [
+      {
+        "op": "batch-cut",
+        "args": [
+          "-y",
+          "-i",
+          "<TMP>/cut/S02/Show.S02E01.mp4",
+          "-t",
+          "300",
+          "-c",
+          "copy",
+          "-avoid_negative_ts",
+          "make_zero",
+          "-movflags",
+          "+faststart",
+          "-progress",
+          "pipe:1",
+          "<TMP>/cut/S02/Show.S02E01.revid-tmp.mp4"
+        ],
+        "progressChannel": "batch-cut-progress-pct",
+        "totalUs": 300000000
+      }
+    ],
+    "sent": [
+      {
+        "channel": "batch-cut-progress",
+        "payload": {
+          "index": 0,
+          "path": "<TMP>/cut/S02/Show.S02E01.mp4",
+          "phase": "start"
+        }
+      },
+      {
+        "channel": "batch-cut-progress",
+        "payload": {
+          "index": 0,
+          "path": "<TMP>/cut/S02/Show.S02E01.mp4",
+          "phase": "done",
+          "result": {
+            "path": "<TMP>/cut/S02/Show.S02E01.mp4",
+            "success": true,
+            "newPath": "<TMP>/cut/S02/Show.S02E01.mp4"
+          }
+        }
+      }
+    ]
+  },
+  "scan: no targets": {
+    "result": {
+      "success": false,
+      "error": "No target files"
+    }
+  },
+  "scan: template too short": {
+    "result": {
+      "success": false,
+      "error": "Invalid template range"
+    }
+  },
+  "cut ranges: nothing picked": {
+    "result": {
+      "success": false,
+      "error": "Nothing to cut"
+    }
+  },
+  "cut ranges: two ranges are cut then joined": {
+    "result": {
+      "success": true,
+      "outputPath": "<TMP>/cut/x.mp4",
+      "clips": 2
+    },
+    "ffmpeg": [
+      {
+        "op": "cut-ranges",
+        "args": [
+          "-y",
+          "-ss",
+          "5",
+          "-i",
+          "<TMP>/cut/S01/Show.S01E01.mkv",
+          "-t",
+          "4",
+          "-vf",
+          "crop=trunc(iw/2)*2:trunc(ih/2)*2",
+          "-c:v",
+          "libx264",
+          "-crf",
+          "18",
+          "-preset",
+          "veryfast",
+          "-pix_fmt",
+          "yuv420p",
+          "-c:a",
+          "aac",
+          "-b:a",
+          "192k",
+          "-avoid_negative_ts",
+          "make_zero",
+          "-progress",
+          "pipe:1",
+          "<TMP>/temp/revid-cut-<T>/part-000.mp4"
+        ],
+        "totalUs": 4000000
+      },
+      {
+        "op": "cut-ranges",
+        "args": [
+          "-y",
+          "-ss",
+          "20",
+          "-i",
+          "<TMP>/cut/S01/Show.S01E01.mkv",
+          "-t",
+          "6",
+          "-vf",
+          "crop=trunc(iw/2)*2:trunc(ih/2)*2",
+          "-c:v",
+          "libx264",
+          "-crf",
+          "18",
+          "-preset",
+          "veryfast",
+          "-pix_fmt",
+          "yuv420p",
+          "-c:a",
+          "aac",
+          "-b:a",
+          "192k",
+          "-avoid_negative_ts",
+          "make_zero",
+          "-progress",
+          "pipe:1",
+          "<TMP>/temp/revid-cut-<T>/part-001.mp4"
+        ],
+        "totalUs": 6000000
+      },
+      {
+        "op": "cut-ranges",
+        "args": [
+          "-y",
+          "-f",
+          "concat",
+          "-safe",
+          "0",
+          "-i",
+          "<TMP>/temp/revid-cut-<T>/list.txt",
+          "-c",
+          "copy",
+          "-movflags",
+          "+faststart",
+          "-progress",
+          "pipe:1",
+          "<TMP>/cut/x.mp4"
+        ],
+        "totalUs": 10000000,
+        "listed": "file '<TMP>/temp/revid-cut-<T>/part-000.mp4'\nfile '<TMP>/temp/revid-cut-<T>/part-001.mp4'"
+      }
+    ],
+    "sent": [
+      {
+        "channel": "cut-ranges-progress",
+        "payload": 36
+      },
+      {
+        "channel": "cut-ranges-progress",
+        "payload": 90
+      },
+      {
+        "channel": "cut-ranges-progress",
+        "payload": 99
+      }
+    ]
+  },
+  "cut ranges: a failed part stops the run": {
+    "result": {
+      "success": false,
+      "error": "ffmpeg exited with code 1: bad range"
+    },
+    "ffmpeg": [
+      {
+        "op": "cut-ranges",
+        "args": [
+          "-y",
+          "-ss",
+          "5",
+          "-i",
+          "<TMP>/cut/S01/Show.S01E01.mkv",
+          "-t",
+          "4",
+          "-vf",
+          "crop=trunc(iw/2)*2:trunc(ih/2)*2",
+          "-c:v",
+          "libx264",
+          "-crf",
+          "18",
+          "-preset",
+          "veryfast",
+          "-pix_fmt",
+          "yuv420p",
+          "-c:a",
+          "aac",
+          "-b:a",
+          "192k",
+          "-avoid_negative_ts",
+          "make_zero",
+          "-progress",
+          "pipe:1",
+          "<TMP>/temp/revid-cut-<T>/part-000.mp4"
+        ],
+        "totalUs": 4000000
+      }
+    ]
+  },
+  "reel: nothing picked": {
+    "result": {
+      "success": false,
+      "error": "Nothing to cut"
+    }
+  },
+  "reel: no subtitles": {
+    "result": {
+      "success": false,
+      "error": "No subtitles to burn"
+    }
+  },
+  "reel: no params": {
+    "result": {
+      "success": false,
+      "error": "Nothing to cut"
+    }
+  },
+  "whisper status": {
+    "result": {
+      "success": true,
+      "binaryReady": false,
+      "modelReady": false
+    }
+  },
+  "whisper setup": {
+    "result": {
+      "success": true,
+      "binaryReady": false,
+      "modelReady": false
+    }
+  },
+  "transcribe: no file": {
+    "result": {
+      "success": false,
+      "error": "File not found"
+    }
+  },
+  "transcribe: has subtitles already": {
+    "result": {
+      "success": true,
+      "skipped": true
+    }
+  },
+  "transcribe: whisper not set up": {
+    "result": {
+      "success": false,
+      "notReady": true,
+      "error": "Whisper not set up"
+    }
+  },
+  "retranscribe: no file": {
+    "result": {
+      "success": false,
+      "error": "File not found"
+    }
+  },
+  "read subtitles: none asked": {
+    "result": {
+      "success": true,
+      "cues": null
+    }
+  },
+  "read subtitles: sidecar with translation": {
+    "result": {
+      "success": true,
+      "cues": [
+        {
+          "start": 1,
+          "end": 2,
+          "text": "Hello there",
+          "zh": "你好"
+        },
+        {
+          "start": 3,
+          "end": 4.5,
+          "text": "General Kenobi",
+          "zh": "將軍"
+        }
+      ],
+      "from": "sidecar"
+    }
+  },
+  "read subtitles: nothing there": {
+    "result": {
+      "success": true,
+      "cues": null
+    }
+  },
+  "read chapters": {
+    "result": [
+      {
+        "success": true,
+        "chapters": null
+      },
+      {
+        "success": true,
+        "chapters": null
+      }
+    ]
+  },
+  "export srt: nothing to export": {
+    "result": {
+      "success": false,
+      "error": "No subtitles"
+    }
+  },
+  "save subtitles: nothing": {
+    "result": {
+      "success": false,
+      "error": "Nothing to save"
+    }
+  },
+  "save subtitles, read back, export": {
+    "result": {
+      "saved": {
+        "success": true,
+        "path": "<TMP>/subs/subs.revid"
+      },
+      "read": {
+        "success": true,
+        "cues": [
+          {
+            "start": 1,
+            "end": 2,
+            "text": "One"
+          },
+          {
+            "start": 3,
+            "end": 4,
+            "text": "Two",
+            "zh": "二"
+          }
+        ],
+        "from": "library"
+      },
+      "exported": {
+        "success": true,
+        "written": [
+          "<TMP>/subs/b.srt",
+          "<TMP>/subs/b.zh.srt"
+        ]
+      },
+      "srt": "1\n00:00:01,000 --> 00:00:02,000\nOne\n\n2\n00:00:03,000 --> 00:00:04,000\nTwo\n",
+      "zh": "1\n00:00:01,000 --> 00:00:02,000\n\n\n2\n00:00:03,000 --> 00:00:04,000\n二\n"
+    }
+  },
+  "queue folder: nothing": {
+    "result": {
+      "success": false,
+      "error": "No files"
+    }
+  },
+  "queue folder: whisper not set up": {
+    "result": {
+      "success": false,
+      "notReady": true,
+      "error": "Whisper not set up"
+    }
+  },
+  "follow a folder": {
+    "result": [
+      {
+        "success": true,
+        "follow": true
+      },
+      {
+        "success": true,
+        "path": "<TMP>/subs/subs.revid",
+        "follow": false
+      },
+      {
+        "success": true,
+        "follow": false
+      },
+      {
+        "success": true,
+        "path": "<TMP>/subs/subs.revid",
+        "follow": true
+      },
+      {
+        "success": true,
+        "follow": true
+      },
+      {
+        "success": false,
+        "error": "No folder"
+      },
+      {
+        "success": true,
+        "follow": false
+      }
+    ],
+    "sent": [
+      {
+        "channel": "whisper-queue",
+        "payload": {
+          "type": "cleared",
+          "pending": 0,
+          "running": null
+        }
+      }
+    ]
+  },
+  "clear queue": {
+    "result": {
+      "success": true
+    },
+    "sent": [
+      {
+        "channel": "whisper-queue",
+        "payload": {
+          "type": "cleared",
+          "pending": 0,
+          "running": null
+        }
+      }
+    ]
+  },
+  "translate: nothing": {
+    "result": {
+      "success": false,
+      "error": "No subtitles to translate"
+    }
+  },
+  "translate: gemini needs a key": {
+    "result": {
+      "success": false,
+      "needsKey": true,
+      "error": "Gemini API key not set"
+    }
+  },
+  "ensure library": {
+    "result": [
+      "imported",
+      "path",
+      "success"
+    ]
+  },
+  "difficult words: no lines": {
+    "result": {
+      "success": true,
+      "marks": {}
+    }
+  },
+  "seasons of a show": {
+    "result": {
+      "success": true,
+      "root": "<TMP>/show",
+      "show": null,
+      "seasons": [
+        {
+          "name": "Season 1",
+          "folder": "<TMP>/show/Season 1",
+          "episodes": [
+            {
+              "name": "Show.S01E02.mp4",
+              "videoPath": "<TMP>/show/Season 1/Show.S01E02.mp4",
+              "guide": null,
+              "hasSubs": false,
+              "progress": null
+            },
+            {
+              "name": "Show.S01E10.mkv",
+              "videoPath": "<TMP>/show/Season 1/Show.S01E10.mkv",
+              "guide": null,
+              "hasSubs": false,
+              "progress": null
+            },
+            {
+              "name": "Extra.m4v",
+              "videoPath": "<TMP>/show/Season 1/Extra.m4v",
+              "guide": null,
+              "hasSubs": false,
+              "progress": null
+            }
+          ]
+        },
+        {
+          "name": "Season 2",
+          "folder": "<TMP>/show/Season 2",
+          "episodes": [
+            {
+              "name": "Show.S02E01.mp4",
+              "videoPath": "<TMP>/show/Season 2/Show.S02E01.mp4",
+              "guide": null,
+              "hasSubs": false,
+              "progress": null
+            }
+          ]
+        }
+      ],
+      "single": false
+    }
+  },
+  "one season opened directly": {
+    "result": {
+      "success": true,
+      "root": "<TMP>/show",
+      "show": null,
+      "seasons": [
+        {
+          "name": "Season 2",
+          "folder": "<TMP>/show/Season 2",
+          "episodes": [
+            {
+              "name": "Show.S02E01.mp4",
+              "videoPath": "<TMP>/show/Season 2/Show.S02E01.mp4",
+              "guide": null,
+              "hasSubs": false,
+              "progress": null
+            }
+          ]
+        }
+      ],
+      "single": true
+    }
+  },
+  "seasons: no folder": {
+    "result": {
+      "success": false,
+      "error": "No folder"
+    }
+  },
+  "seasons: folder missing": {
+    "result": {
+      "success": false,
+      "error": "ENOENT",
+      "seasons": []
+    }
+  },
+  "guides": {
+    "result": [
+      {
+        "success": true,
+        "byName": {},
+        "withGuide": 0,
+        "withSubs": 0
+      },
+      {
+        "success": false,
+        "error": "No folder"
+      }
+    ]
+  },
+  "episode guide: needs both": {
+    "result": {
+      "success": false,
+      "error": "Need a folder and a show name"
+    }
+  },
+  "episode guide: folder missing": {
+    "result": {
+      "success": false,
+      "error": "Cannot read <TMP>/gone"
+    }
+  },
+  "episode guide: no numbered files": {
+    "result": {
+      "success": false,
+      "error": "No file here is named with a season and episode (S01E02)."
+    }
+  },
+  "import show: needs both": {
+    "result": {
+      "success": false,
+      "error": "Need a folder and a show name"
+    }
+  },
+  "ask: needs both": {
+    "result": {
+      "success": false,
+      "error": "Need a folder and a question"
+    }
+  },
+  "search: nothing asked": {
+    "result": {
+      "success": true,
+      "results": [],
+      "searched": 0
+    }
+  },
+  "mark folder cut": {
+    "result": [
+      {
+        "success": false,
+        "error": "No folder"
+      },
+      [
+        "marked",
+        "path",
+        "success"
+      ]
+    ]
+  },
+  "auto next": {
+    "result": [
+      {
+        "success": true,
+        "autoNext": false
+      },
+      {
+        "success": true,
+        "path": "<TMP>/plain/plain.revid",
+        "autoNext": true
+      },
+      {
+        "success": true,
+        "autoNext": true
+      },
+      {
+        "success": false,
+        "error": "No folder"
+      },
+      {
+        "success": true,
+        "autoNext": false
+      }
+    ]
+  },
+  "reel renderer status": {
+    "result": [
+      "available",
+      "dir"
+    ]
+  },
+  "0 open-video: cancelled": {
+    "result": null,
+    "dialogs": [
+      {
+        "kind": "open",
+        "options": {
+          "properties": [
+            "openFile"
+          ],
+          "filters": [
+            {
+              "name": "Video",
+              "extensions": [
+                "mp4",
+                "webm",
+                "mov",
+                "avi",
+                "mkv"
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "1 select-directory: cancelled": {
+    "result": null,
+    "dialogs": [
+      {
+        "kind": "open",
+        "options": {
+          "properties": [
+            "openDirectory"
+          ]
+        }
+      }
+    ]
+  },
+  "2 select-output-directory: cancelled": {
+    "result": null,
+    "dialogs": [
+      {
+        "kind": "open",
+        "options": {
+          "properties": [
+            "openDirectory",
+            "createDirectory"
+          ]
+        }
+      }
+    ]
+  },
+  "3 show-save-dialog: cancelled": {
+    "result": {
+      "canceled": true,
+      "filePaths": []
+    },
+    "dialogs": [
+      {
+        "kind": "save",
+        "options": {
+          "defaultPath": "<TMP>/d/clip.mp4",
+          "filters": [
+            {
+              "name": "MP4 Video",
+              "extensions": [
+                "mp4"
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "4 select-revid-file: cancelled": {
+    "result": {
+      "success": false,
+      "canceled": true
+    },
+    "dialogs": [
+      {
+        "kind": "open",
+        "options": {
+          "properties": [
+            "openFile",
+            "multiSelections"
+          ],
+          "filters": [
+            {
+              "name": "ReVid Files",
+              "extensions": [
+                "revid"
+              ]
+            },
+            {
+              "name": "JSON Backup",
+              "extensions": [
+                "json"
+              ]
+            },
+            {
+              "name": "All Files",
+              "extensions": [
+                "*"
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "5 save-revid-file-dialog: cancelled": {
+    "result": {
+      "success": false,
+      "canceled": true
+    },
+    "dialogs": [
+      {
+        "kind": "save",
+        "options": {
+          "defaultPath": "mine.revid",
+          "filters": [
+            {
+              "name": "ReVid File",
+              "extensions": [
+                "revid"
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "6 save-revid-file-dialog: cancelled": {
+    "result": {
+      "success": false,
+      "canceled": true
+    },
+    "dialogs": [
+      {
+        "kind": "save",
+        "options": {
+          "defaultPath": "video.revid",
+          "filters": [
+            {
+              "name": "ReVid File",
+              "extensions": [
+                "revid"
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "7 import-theater-data: cancelled": {
+    "result": {
+      "success": false,
+      "canceled": true
+    },
+    "dialogs": [
+      {
+        "kind": "open",
+        "options": {
+          "properties": [
+            "openFile"
+          ],
+          "filters": [
+            {
+              "name": "JSON Backup",
+              "extensions": [
+                "json"
+              ]
+            },
+            {
+              "name": "All Files",
+              "extensions": [
+                "*"
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "8 select-video-for-upload: cancelled": {
+    "result": {
+      "success": false,
+      "canceled": true
+    },
+    "dialogs": [
+      {
+        "kind": "open",
+        "options": {
+          "properties": [
+            "openFile",
+            "multiSelections"
+          ],
+          "filters": [
+            {
+              "name": "Video",
+              "extensions": [
+                "mp4",
+                "webm",
+                "mov",
+                "avi",
+                "mkv"
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "9 plugin-install: cancelled": {
+    "result": {
+      "success": false,
+      "canceled": true
+    },
+    "dialogs": [
+      {
+        "kind": "open",
+        "options": {
+          "title": "Select a plugin folder",
+          "properties": [
+            "openDirectory"
+          ]
+        }
+      }
+    ]
+  },
+  "10 save-pdf: cancelled": {
+    "result": {
+      "success": false,
+      "canceled": true
+    },
+    "dialogs": [
+      {
+        "kind": "save",
+        "options": {
+          "defaultPath": "words.pdf",
+          "filters": [
+            {
+              "name": "PDF",
+              "extensions": [
+                "pdf"
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "11 save-pdf: cancelled": {
+    "result": {
+      "success": false,
+      "canceled": true
+    },
+    "dialogs": [
+      {
+        "kind": "save",
+        "options": {
+          "defaultPath": "revid-export.pdf",
+          "filters": [
+            {
+              "name": "PDF",
+              "extensions": [
+                "pdf"
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "12 save-text-file: cancelled": {
+    "result": {
+      "success": false,
+      "canceled": true
+    },
+    "dialogs": [
+      {
+        "kind": "save",
+        "options": {
+          "defaultPath": "words.csv",
+          "filters": [
+            {
+              "name": "CSV",
+              "extensions": [
+                "csv"
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "13 save-text-file: cancelled": {
+    "result": {
+      "success": false,
+      "canceled": true
+    },
+    "dialogs": [
+      {
+        "kind": "save",
+        "options": {
+          "defaultPath": "export.txt",
+          "filters": [
+            {
+              "name": "TXT",
+              "extensions": [
+                "txt"
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "14 export-theater-data: cancelled": {
+    "result": {
+      "success": false,
+      "canceled": true
+    },
+    "dialogs": [
+      {
+        "kind": "save",
+        "options": {
+          "defaultPath": "b.json",
+          "filters": [
+            {
+              "name": "JSON Backup",
+              "extensions": [
+                "json"
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "15 export-theater-data: cancelled": {
+    "result": {
+      "success": false,
+      "canceled": true
+    },
+    "dialogs": [
+      {
+        "kind": "save",
+        "options": {
+          "defaultPath": "revid-backup.json",
+          "filters": [
+            {
+              "name": "JSON Backup",
+              "extensions": [
+                "json"
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "picked: open video, folder": {
+    "result": [
+      "<TMP>/d/v.mp4",
+      "<TMP>/d/v.mp4",
+      "<TMP>/d/v.mp4",
+      {
+        "success": true,
+        "filePaths": [
+          "<TMP>/d/v.mp4"
+        ]
+      },
+      {
+        "success": true,
+        "filePaths": [
+          "<TMP>/d/v.mp4"
+        ]
+      },
+      {
+        "success": true,
+        "filePath": "<TMP>/d/v.mp4"
+      }
+    ],
+    "dialogs": [
+      {
+        "kind": "open",
+        "options": {
+          "properties": [
+            "openFile"
+          ],
+          "filters": [
+            {
+              "name": "Video",
+              "extensions": [
+                "mp4",
+                "webm",
+                "mov",
+                "avi",
+                "mkv"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "kind": "open",
+        "options": {
+          "properties": [
+            "openDirectory"
+          ]
+        }
+      },
+      {
+        "kind": "open",
+        "options": {
+          "properties": [
+            "openDirectory",
+            "createDirectory"
+          ]
+        }
+      },
+      {
+        "kind": "open",
+        "options": {
+          "properties": [
+            "openFile",
+            "multiSelections"
+          ],
+          "filters": [
+            {
+              "name": "ReVid Files",
+              "extensions": [
+                "revid"
+              ]
+            },
+            {
+              "name": "JSON Backup",
+              "extensions": [
+                "json"
+              ]
+            },
+            {
+              "name": "All Files",
+              "extensions": [
+                "*"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "kind": "open",
+        "options": {
+          "properties": [
+            "openFile",
+            "multiSelections"
+          ],
+          "filters": [
+            {
+              "name": "Video",
+              "extensions": [
+                "mp4",
+                "webm",
+                "mov",
+                "avi",
+                "mkv"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "kind": "save",
+        "options": {
+          "defaultPath": "x.revid",
+          "filters": [
+            {
+              "name": "ReVid File",
+              "extensions": [
+                "revid"
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "saved: pdf, text, backup": {
+    "result": {
+      "pdf": {
+        "success": true,
+        "path": "<TMP>/d/out.pdf"
+      },
+      "text": {
+        "success": true,
+        "path": "<TMP>/d/out.csv"
+      },
+      "backup": {
+        "success": true,
+        "filePath": "<TMP>/d/backup.json"
+      },
+      "back": {
+        "success": true,
+        "data": {
+          "courses": [
+            1
+          ]
+        }
+      },
+      "missing": {
+        "success": false,
+        "error": "ENOENT"
+      },
+      "unwritable": {
+        "success": false,
+        "error": "ENOENT"
+      },
+      "written": [
+        "%PDF",
+        "hi",
+        "{\n  \"courses\": [\n    1\n  ]\n}"
+      ]
+    },
+    "dialogs": [
+      {
+        "kind": "save",
+        "options": {
+          "defaultPath": "w.pdf",
+          "filters": [
+            {
+              "name": "PDF",
+              "extensions": [
+                "pdf"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "kind": "save",
+        "options": {
+          "defaultPath": "w.csv",
+          "filters": [
+            {
+              "name": "CSV",
+              "extensions": [
+                "csv"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "kind": "save",
+        "options": {
+          "defaultPath": "revid-backup.json",
+          "filters": [
+            {
+              "name": "JSON Backup",
+              "extensions": [
+                "json"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "kind": "open",
+        "options": {
+          "properties": [
+            "openFile"
+          ],
+          "filters": [
+            {
+              "name": "JSON Backup",
+              "extensions": [
+                "json"
+              ]
+            },
+            {
+              "name": "All Files",
+              "extensions": [
+                "*"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "kind": "open",
+        "options": {
+          "properties": [
+            "openFile"
+          ],
+          "filters": [
+            {
+              "name": "JSON Backup",
+              "extensions": [
+                "json"
+              ]
+            },
+            {
+              "name": "All Files",
+              "extensions": [
+                "*"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "kind": "save",
+        "options": {
+          "defaultPath": "revid-export.pdf",
+          "filters": [
+            {
+              "name": "PDF",
+              "extensions": [
+                "pdf"
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  ".revid files": {
+    "result": {
+      "write": {
+        "success": true
+      },
+      "text": "{\n  \"type\": \"revid\",\n  \"url\": \"https://example.com\"\n}",
+      "read": {
+        "success": true,
+        "data": {
+          "type": "revid",
+          "url": "https://example.com"
+        }
+      },
+      "readMissing": {
+        "success": false,
+        "error": "ENOENT"
+      },
+      "writeNowhere": {
+        "success": false,
+        "error": "ENOENT"
+      },
+      "batch": {
+        "success": true,
+        "count": 2
+      },
+      "batchFiles": [
+        "a.revid",
+        "b.revid"
+      ]
+    }
+  },
+  "file stats": {
+    "result": {
+      "success": true,
+      "sizes": {
+        "f.bin": [
+          5,
+          true
+        ],
+        "gone.bin": [
+          0,
+          false
+        ]
+      },
+      "notAList": {
+        "success": false,
+        "error": "Expected an array of paths"
+      }
+    }
+  },
+  "open path, plugins folder": {
+    "result": [
+      {
+        "success": true
+      },
+      [
+        "success"
+      ],
+      [
+        "dir",
+        "plugins",
+        "success"
+      ],
+      {
+        "version": null
+      },
+      {
+        "success": false,
+        "error": "No update ready"
+      },
+      {
+        "running": false
+      },
+      {
+        "token": "token"
+      },
+      {
+        "running": false
+      }
+    ],
+    "shell": [
+      {
+        "show": "<TMP>/d/out.pdf"
+      },
+      {
+        "open": "<TMP>/userData/plugins"
+      }
+    ]
+  },
+  "course sessions": {
+    "result": [
+      {
+        "success": true,
+        "partition": "persist:theater-udemy"
+      },
+      {
+        "success": false,
+        "error": "Invalid platform"
+      },
+      {
+        "success": true
+      },
+      {
+        "success": false,
+        "error": "Invalid platform"
+      }
+    ],
+    "partitions": [
+      "persist:theater-udemy",
+      "persist:theater-udemy"
+    ]
+  },
+  "thumbnail checks": {
+    "result": [
+      {
+        "success": false,
+        "error": "Missing url or courseId"
+      },
+      {
+        "success": false,
+        "error": "Only http(s) URLs allowed"
+      },
+      {
+        "success": false,
+        "error": "Invalid courseId"
+      },
+      {
+        "success": true,
+        "thumbnailPath": "<TMP>/userData/thumbnails/course-1.jpg"
+      }
+    ]
+  },
+  "download checks": {
+    "result": [
+      {
+        "success": false,
+        "error": "Missing url or window"
+      },
+      {
+        "success": false,
+        "error": "Only http(s) URLs allowed"
+      },
+      {
+        "success": false,
+        "canceled": true
+      },
+      {
+        "success": false,
+        "canceled": true
+      },
+      {
+        "success": false,
+        "canceled": true
+      }
+    ],
+    "dialogs": [
+      {
+        "kind": "save",
+        "options": {
+          "defaultPath": "a.webm",
+          "filters": [
+            {
+              "name": "Video",
+              "extensions": [
+                "mp4",
+                "webm",
+                "mkv",
+                "avi"
+              ]
+            },
+            {
+              "name": "All Files",
+              "extensions": [
+                "*"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "kind": "save",
+        "options": {
+          "defaultPath": "live.mp4",
+          "filters": [
+            {
+              "name": "Video",
+              "extensions": [
+                "mp4",
+                "webm",
+                "mkv",
+                "avi"
+              ]
+            },
+            {
+              "name": "All Files",
+              "extensions": [
+                "*"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "kind": "save",
+        "options": {
+          "defaultPath": "video.mp4",
+          "filters": [
+            {
+              "name": "Video",
+              "extensions": [
+                "mp4",
+                "webm",
+                "mkv",
+                "avi"
+              ]
+            },
+            {
+              "name": "All Files",
+              "extensions": [
+                "*"
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "pokkit upload needs a login": {
+    "result": {
+      "success": false,
+      "error": "not logged in"
+    }
+  },
+  "upload: bad address": {
+    "result": {
+      "success": false,
+      "error": "Invalid URL"
+    }
+  },
+  "upload: streamed as one multipart file": {
+    "result": {
+      "results": [
+        {
+          "success": true,
+          "data": {
+            "url": "https://cdn.example/v.mp4"
+          }
+        },
+        {
+          "success": true,
+          "data": {
+            "url": "https://cdn.example/v.mp4"
+          }
+        },
+        {
+          "success": true,
+          "data": {
+            "url": "https://cdn.example/v.mp4"
+          }
+        },
+        {
+          "success": false,
+          "error": "Invalid response: Unexpected token 'o', \"not json\" is not valid JSON"
+        },
+        {
+          "success": false,
+          "error": "ENOENT"
+        }
+      ],
+      "requests": [
+        {
+          "url": "/api/upload?x=1",
+          "method": "POST",
+          "auth": "Bearer tok",
+          "key": null,
+          "extra": null,
+          "lengthDeclaredRight": true,
+          "body": "--<B>\r\nContent-Disposition: form-data; name=\"file\"; filename=\"v.mp4\"\r\nContent-Type: video/mp4\r\n\r\nvideo-bytes\r\n--<B>--\r\n"
+        },
+        {
+          "url": "/key",
+          "method": "POST",
+          "auth": null,
+          "key": "k",
+          "extra": "yes",
+          "lengthDeclaredRight": true,
+          "body": "--<B>\r\nContent-Disposition: form-data; name=\"file\"; filename=\"v.mp4\"\r\nContent-Type: video/mp4\r\n\r\nvideo-bytes\r\n--<B>--\r\n"
+        },
+        {
+          "url": "/broken",
+          "method": "POST",
+          "auth": null,
+          "key": null,
+          "extra": null,
+          "lengthDeclaredRight": true,
+          "body": "--<B>\r\nContent-Disposition: form-data; name=\"file\"; filename=\"v.mp4\"\r\nContent-Type: video/mp4\r\n\r\nvideo-bytes\r\n--<B>--\r\n"
+        },
+        {
+          "url": "/text",
+          "method": "POST",
+          "auth": null,
+          "key": null,
+          "extra": null,
+          "lengthDeclaredRight": true,
+          "body": "--<B>\r\nContent-Disposition: form-data; name=\"file\"; filename=\"v.mp4\"\r\nContent-Type: video/mp4\r\n\r\nvideo-bytes\r\n--<B>--\r\n"
+        }
+      ]
+    },
+    "sent": [
+      {
+        "channel": "upload-progress",
+        "payload": {
+          "filePath": "<TMP>/up/v.mp4",
+          "pct": 100
+        }
+      },
+      {
+        "channel": "upload-progress",
+        "payload": {
+          "filePath": "<TMP>/up/v.mp4",
+          "pct": 100
+        }
+      },
+      {
+        "channel": "upload-progress",
+        "payload": {
+          "filePath": "<TMP>/up/v.mp4",
+          "pct": 100
+        }
+      },
+      {
+        "channel": "upload-progress",
+        "payload": {
+          "filePath": "<TMP>/up/v.mp4",
+          "pct": 100
+        }
+      }
+    ]
+  },
+  "renderer ready, mini player relays": {
+    "result": true,
+    "sent": [
+      {
+        "channel": "mini-player-update",
+        "payload": {
+          "t": 12
+        }
+      }
+    ]
+  }
+}
