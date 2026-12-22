@@ -30,7 +30,7 @@
     "cross-env": "^7.0.3",
     "electron": "^45.8.2",
     "electron-builder": "^26.0.12",
-    "hls.js": "^1.7.4",
+    "hls.js": "^1.7.5",
     "plyr": "^3.7.8",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
