@@ -65,16 +65,30 @@
       "dist/**/*",
       "electron/**/*",
       "plugins/**/*",
+      "revid.png",
       "!plugins/*/_vendor.js",
-      "!plugins/*/_plugin.js"
+      "!plugins/*/_plugin.js",
+      "!electron/start.cjs",
+      "!**/*.map",
+      "!**/node_modules/opencc-js/dist/esm/**",
+      "!**/node_modules/opencc-js/dist/esm-lib/**",
+      "!**/node_modules/opencc-js/dist/umd/cn2t.js",
+      "!**/node_modules/opencc-js/dist/umd/t2cn.js",
+      "!**/node_modules/js-yaml/dist/**",
+      "!**/node_modules/ffmpeg-static/install.js",
+      "!**/node_modules/ffmpeg-static/example.js"
+    ],
+    "electronLanguages": [
+      "en-US",
+      "zh-TW",
+      "zh-CN"
     ],
     "fileAssociations": [
       {
         "ext": "revid",
         "name": "ReVid Collection",
         "description": "ReVid Collection File",
-        "role": "Viewer",
-        "icon": "build/icon.png"
+        "role": "Viewer"
       },
       {
         "ext": [
@@ -114,8 +128,7 @@
       "darkModeSupport": true,
       "identity": null,
       "extendInfo": {
-        "NSHumanReadableCopyright": "Jeffrey Yellowman",
-        "LSApplicationCategoryType": "public.video"
+        "NSHumanReadableCopyright": "Jeffrey Yellowman"
       }
     },
     "dmg": {

@@ -61,7 +61,17 @@ npm run electron:dev   # concurrently: vite dev (3001) + wait-on + electron
 npm run dev            # vite only (browser, no electron APIs)
 npm run build          # vite build → dist/
 npm run preview        # preview built dist/
+npm run electron:build # the installer: vite build + electron-builder → release/
 ```
+
+## Packaging
+
+`npm run electron:build` (about 3 minutes, one at a time) writes `release/ReVid Setup <version>.exe` (NSIS, about 146 MB), its `.blockmap`, `latest.yml`, and the unpacked app in `release/win-unpacked/` (414 MB). `npm run release` does the same and publishes to GitHub Releases; `npm run dist:mac` must run on macOS. Bump `version` first: an installed copy does not take the same version as an update.
+
+- What goes in is `build.files` in `package.json`: `dist/`, `electron/`, `plugins/`, `revid.png`, plus the four `dependencies` and what they need. A file the main process opens next to itself (`path.join(__dirname, '../x')`) must be listed there; `src/utils/packagingConfig.test.mjs` checks it, and that no `!` rule takes a file the app loads.
+- Of the 414 MB unpacked, Electron's own `ReVid.exe` is 251, `ffmpeg.exe` 83, and `app.asar` (the app's code, data and fonts) 25. Trimming the app's own files moves the installer very little.
+- `electronLanguages` keeps three of Chromium's 55 language files. A new app language needs its locale added there.
+- To see what a build holds: `npx asar list release/win-unpacked/resources/app.asar`.
 
 `npm test` runs the node:test files. There is no lint or typecheck script.
 
