@@ -112,9 +112,12 @@ function startUpdateChecks() {
     setInterval(check, UPDATE_CHECK_MS);
 }
 
-// Register local-video:// protocol for range-request support
+// Register local-video:// protocol for range-request support.
+// corsEnabled: the player and the thumbnails load it with crossOrigin so a
+// canvas can read the frames; without it Electron 45 refuses those requests
+// and no local video plays (webSecurity: false stopped covering this).
 protocol.registerSchemesAsPrivileged([
-    { scheme: 'local-video', privileges: { stream: true, supportFetchAPI: true, bypassCSP: true } }
+    { scheme: 'local-video', privileges: { stream: true, supportFetchAPI: true, bypassCSP: true, corsEnabled: true } }
 ]);
 
 let mainWindow = null;
